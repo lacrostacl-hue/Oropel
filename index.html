@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OROPEL POS — Contabilidad IVA 19% + Firebase + BT 58mm</title>
+  <title>OROPEL POS v7 — Contabilidad IVA 19% + Firebase + BT 58mm</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <style>
@@ -20,7 +20,7 @@
   <header class="border-b border-slate-800 bg-slate-900/95 sticky top-0 z-30">
     <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 class="text-lg font-bold text-amber-400">Panel Financiero — OROPEL</h1>
+        <h1 class="text-lg font-bold text-amber-400">Panel Financiero — OROPEL <span class="text-xs font-mono text-slate-400">v7</span></h1>
         <p id="fb-status" class="text-xs text-slate-400">Conectando a Firebase RTDB en línea...</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -29,9 +29,9 @@
           <option value="12-2026" selected>Diciembre 2026</option>
           <option value="11-2026">Noviembre 2026</option>
         </select>
-        <button onclick="pullState(true)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-semibold">Recargar de Firebase</button>
-        <button onclick="pushState(true)" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm">Guardar en Firebase</button>
-        <button onclick="exportCSV()" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-sm">Exportar CSV</button>
+        <button onclick="pullState(true)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-semibold">Recargar</button>
+        <button onclick="pushState(true)" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm">Guardar FB</button>
+        <button onclick="exportCSV()" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-sm">CSV</button>
         <button onclick="connectBluetoothPrinter()" id="bt-btn" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold">BT 58mm</button>
         <button onclick="cerrarCajaModal()" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-sm font-semibold">Cerrar Caja</button>
       </div>
@@ -42,7 +42,10 @@
     <!-- Fila 1 KPIs de Caja y Ventas -->
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
       <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-        <div class="text-xs text-amber-400 font-semibold">CAJA INGRESADA (FONDO)</div>
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-amber-400 font-semibold">CAJA INGRESADA (FONDO)</span>
+          <button onclick="editOpeningCashModal()" class="text-[11px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-300">Editar</button>
+        </div>
         <div id="kpi-opening" class="text-2xl font-bold mt-1">$0</div>
         <div id="kpi-expected" class="text-xs text-slate-400 mt-1">Esperado en cajón: $0</div>
       </div>
@@ -63,7 +66,7 @@
       </div>
     </section>
 
-    <!-- Fila 2 Contabilidad IVA 19% (venta y costo con IVA incl.) + Distribución 60/20/20 -->
+    <!-- Fila 2 Contabilidad IVA 19% + Distribución 60/20/20 -->
     <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -112,6 +115,22 @@
       </div>
     </section>
 
+    <!-- Teclas rápidas -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-semibold text-amber-300">Teclas rápidas activas:</span>
+        <span class="px-2 py-0.5 rounded bg-slate-800 font-mono">1 2 3</span>
+        <span class="px-2 py-0.5 rounded bg-slate-800 font-mono">Q W E</span>
+        <span class="px-2 py-0.5 rounded bg-slate-800 font-mono">A S D</span>
+        <span class="px-2 py-0.5 rounded bg-slate-800 font-mono">Z X C</span>
+        <span class="text-slate-400">· <kbd class="px-1.5 py-0.5 rounded bg-slate-800 font-mono">/</kbd> buscar · <kbd class="px-1.5 py-0.5 rounded bg-slate-800 font-mono">Enter</kbd> cobrar</span>
+      </div>
+      <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer">
+        <input id="hotkeys-enabled" type="checkbox" checked class="rounded" />
+        Atajos de teclado activos
+      </label>
+    </section>
+
     <!-- POS + Ticket -->
     <section class="grid lg:grid-cols-3 gap-6">
       <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
@@ -119,8 +138,9 @@
           <div id="family-tabs" class="flex flex-wrap gap-1.5"></div>
           <div class="flex flex-wrap gap-2">
             <button onclick="openAddFamilyModal()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold">+ Familia</button>
+            <button onclick="openManageFamiliesModal()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold">Familias</button>
             <button onclick="openAddProductModal()" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold">+ Producto</button>
-            <input id="prod-search" oninput="renderProducts()" placeholder="Buscar producto..." class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" />
+            <input id="prod-search" oninput="renderProducts()" onkeydown="handleSearchKeydown(event)" placeholder="Buscar o código (/)..." class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" />
           </div>
         </div>
         <div id="products-grid" class="grid sm:grid-cols-2 md:grid-cols-3 gap-2.5"></div>
@@ -139,6 +159,11 @@
         <div class="border-t border-slate-800 pt-2 flex justify-between font-bold text-lg">
           <span>Total a pagar</span>
           <span id="cart-total" class="text-emerald-400">$0</span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5 text-xs">
+          <button type="button" id="pay-method-efectivo" onclick="setPaymentMethod('Efectivo')" class="py-1.5 rounded-lg font-semibold border bg-emerald-600 border-emerald-500 text-white">Efectivo</button>
+          <button type="button" id="pay-method-debito" onclick="setPaymentMethod('Débito')" class="py-1.5 rounded-lg font-semibold border bg-slate-950 border-slate-700 text-slate-300">Débito</button>
+          <button type="button" id="pay-method-transferencia" onclick="setPaymentMethod('Transferencia')" class="py-1.5 rounded-lg font-semibold border bg-slate-950 border-slate-700 text-slate-300">Transf.</button>
         </div>
         <label class="flex items-center gap-2 text-xs text-slate-300">
           <input id="auto-print-bt" type="checkbox" checked class="rounded" />
@@ -182,6 +207,7 @@
             <tr>
               <th class="py-2">ID</th>
               <th>Fecha</th>
+              <th>Medio</th>
               <th>Estado</th>
               <th>Nota</th>
               <th class="text-right">Neta</th>
@@ -202,8 +228,9 @@
   <script>
     const FIREBASE_DB_URL = 'https://oropel-46dc5-default-rtdb.firebaseio.com';
     const FIREBASE_ROOT = 'oropel_pos';
-    const LOCAL_KEY = 'oropel_pos_live_v4';
+    const LOCAL_KEY = 'oropel_pos_live_v7';
     const IVA_RATE = 0.19;
+    const HOTKEY_SLOTS = ['1', '2', '3', 'Q', 'W', 'E', 'A', 'S', 'D', 'Z', 'X', 'C'];
 
     const EMPTY_STATE = {
       meta: { brand: 'OROPEL', currency: 'CLP', ivaRate: 0.19 },
@@ -215,15 +242,29 @@
       shift: { open: true, cashier: 'Caja 1', openingCash: 6000 }
     };
 
-    let state = structuredClone(EMPTY_STATE);
+    function deepClone(obj) {
+      if (typeof structuredClone === 'function') return structuredClone(obj);
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    let state = deepClone(EMPTY_STATE);
     let selectedFamily = 'ALL';
+    let selectedPaymentMethod = 'Efectivo';
     let cart = [];
     let btCharacteristic = null;
+    let isModalOpen = false;
+    let isSyncing = false;
 
     const clp = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL');
     const endpoint = () => `${FIREBASE_DB_URL.replace(/\/+$/, '')}/${FIREBASE_ROOT}.json`;
 
-    // Ambos (precio de venta y costo) incluyen IVA 19%
+    function getDateParts(date = new Date()) {
+      const yyyy = date.getFullYear();
+      const mm = String(date.getMonth() + 1).padStart(2, '0');
+      const dd = String(date.getDate()).padStart(2, '0');
+      return { isoDate: `${yyyy}-${mm}-${dd}`, monthKey: `${mm}-${yyyy}`, display: date.toLocaleString('es-CL') };
+    }
+
     function computeSaleAccounting(total, cost) {
       const t = Number(total) || 0;
       const c = Number(cost) || 0;
@@ -232,28 +273,23 @@
       const netCost = Math.round(c / (1 + IVA_RATE));
       const ivaCredit = c - netCost;
       const ivaPayable = ivaDebit - ivaCredit;
-      const profit = netSales - netCost; // Margen neto sin IVA
+      const profit = netSales - netCost;
       const utility = Math.round(profit * 0.20);
       const fuel = Math.round(profit * 0.20);
       const net = profit - utility - fuel;
-      return {
-        total: t,
-        cost: c,
-        netSales,
-        netCost,
-        iva: ivaDebit,
-        ivaCredit,
-        ivaPayable,
-        profit,
-        utility,
-        fuel,
-        net
-      };
+      return { total: t, cost: c, netSales, netCost, iva: ivaDebit, ivaCredit, ivaPayable, profit, utility, fuel, net };
     }
 
     function normalizeSalesArray(arr) {
       if (!Array.isArray(arr)) return [];
-      return arr.map(s => ({ ...s, ...computeSaleAccounting(s.total, s.cost) }));
+      return arr.map(s => {
+        const str = String(s.date || '');
+        const matchMonth = str.match(/(\d{2})[-/](\d{4})/);
+        const matchDay = str.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
+        const monthKey = s.monthKey || (matchMonth ? `${matchMonth[1]}-${matchMonth[2]}` : '');
+        const isoDate = s.isoDate || (matchDay ? `${matchDay[3]}-${matchDay[2]}-${matchDay[1]}` : '');
+        return { ...s, isoDate, monthKey, method: s.method || 'Efectivo', ...computeSaleAccounting(s.total, s.cost) };
+      });
     }
 
     function saveLocal() {
@@ -262,11 +298,11 @@
 
     function loadLocal() {
       try {
-        const raw = localStorage.getItem(LOCAL_KEY);
+        const raw = localStorage.getItem(LOCAL_KEY) || localStorage.getItem('oropel_pos_live_v4');
         if (raw) {
           const parsed = JSON.parse(raw);
           state = {
-            ...structuredClone(EMPTY_STATE),
+            ...deepClone(EMPTY_STATE),
             ...parsed,
             config: { ...EMPTY_STATE.config, ...(parsed.config || {}) },
             shift: { ...EMPTY_STATE.shift, ...(parsed.shift || {}) }
@@ -279,6 +315,7 @@
     async function pushState(showToast = false) {
       state.sales = normalizeSalesArray(state.sales);
       saveLocal();
+      isSyncing = true;
       try {
         const res = await fetch(endpoint(), {
           method: 'PUT',
@@ -287,20 +324,23 @@
         });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         document.getElementById('fb-status').textContent = 'Firebase sincronizado · ' + new Date().toLocaleTimeString('es-CL');
-        if (showToast) Swal.fire({ icon: 'success', title: 'Guardado en Firebase', timer: 1100, showConfirmButton: false });
+        if (showToast) await openSwal({ icon: 'success', title: 'Guardado en Firebase', timer: 1100, showConfirmButton: false });
       } catch (err) {
         document.getElementById('fb-status').textContent = 'Modo local · ' + err.message;
+      } finally {
+        isSyncing = false;
       }
     }
 
     async function pullState(showToast = false) {
+      if (isModalOpen || isSyncing) return;
       try {
         const res = await fetch(endpoint());
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         if (data && typeof data === 'object') {
           state = {
-            ...structuredClone(EMPTY_STATE),
+            ...deepClone(EMPTY_STATE),
             ...data,
             config: { ...EMPTY_STATE.config, ...(data.config || {}) },
             shift: { ...EMPTY_STATE.shift, ...(data.shift || {}) },
@@ -312,40 +352,96 @@
           saveLocal();
           renderAll();
           document.getElementById('fb-status').textContent = 'Firebase en línea · ' + new Date().toLocaleTimeString('es-CL');
-          if (showToast) Swal.fire({ icon: 'success', title: 'Datos actualizados desde Firebase', timer: 1000, showConfirmButton: false });
-        } else {
-          document.getElementById('fb-status').textContent = 'Base de datos Firebase vacía';
+          if (showToast) await openSwal({ icon: 'success', title: 'Datos actualizados', timer: 1000, showConfirmButton: false });
         }
       } catch (err) {
-        document.getElementById('fb-status').textContent = 'Sin conexión Firebase (usando respaldo local)';
+        document.getElementById('fb-status').textContent = 'Sin conexión Firebase (respaldo local)';
       }
     }
 
-    function openAddFamilyModal() {
-      Swal.fire({
-        title: 'Nueva Familia',
-        background: '#0f172a', color: '#f8fafc',
-        html: `
-          <input id="fam-name" class="swal2-input" placeholder="Nombre (ej: Helados Artesanales)" />
-          <input id="fam-icon" class="swal2-input" placeholder="Emoji (ej: 🍨)" value="🍨" />
-        `,
-        showCancelButton: true, confirmButtonText: 'Crear'
-      }).then(async (r) => {
-        if (!r.isConfirmed) return;
-        const name = document.getElementById('fam-name').value.trim();
-        const icon = document.getElementById('fam-icon').value.trim() || '📦';
-        if (!name) return;
-        state.families.push({ id: 'fam_' + Date.now(), name, icon });
-        renderAll();
-        await pushState(true);
+    async function openSwal(opts) {
+      isModalOpen = true;
+      try {
+        return await Swal.fire({ background: '#0f172a', color: '#f8fafc', ...opts });
+      } finally {
+        isModalOpen = false;
+      }
+    }
+
+    function setPaymentMethod(method) {
+      selectedPaymentMethod = method;
+      ['Efectivo', 'Débito', 'Transferencia'].forEach(m => {
+        const btn = document.getElementById('pay-method-' + m.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+        if (!btn) return;
+        const active = m === method;
+        btn.className = active
+          ? 'py-1.5 rounded-lg font-semibold border bg-emerald-600 border-emerald-500 text-white'
+          : 'py-1.5 rounded-lg font-semibold border bg-slate-950 border-slate-700 text-slate-300';
       });
     }
 
-    function openAddProductModal() {
+    async function editOpeningCashModal() {
+      const current = Number(state.shift?.openingCash ?? state.config?.openingCash ?? 6000);
+      const res = await openSwal({
+        title: 'Fondo Inicial de Caja',
+        html: `<input id="open-cash-input" type="number" class="swal2-input" value="${current}" />`,
+        showCancelButton: true,
+        confirmButtonText: 'Guardar Fondo',
+        preConfirm: () => Number(document.getElementById('open-cash-input').value) || 0
+      });
+      if (!res.isConfirmed) return;
+      state.shift = { ...(state.shift || {}), openingCash: res.value };
+      state.config = { ...(state.config || {}), openingCash: res.value };
+      renderAll();
+      await pushState(true);
+    }
+
+    function getProductHotkey(product, index) {
+      if (product.key) return String(product.key).toUpperCase();
+      return HOTKEY_SLOTS[index] || '';
+    }
+
+    async function openAddFamilyModal() {
+      const r = await openSwal({
+        title: 'Nueva Familia',
+        html: `
+          <input id="fam-name" class="swal2-input" placeholder="Nombre (ej: Helados)" />
+          <input id="fam-icon" class="swal2-input" placeholder="Emoji" value="🍨" />
+        `,
+        showCancelButton: true, confirmButtonText: 'Crear'
+      });
+      if (!r.isConfirmed) return;
+      const name = document.getElementById('fam-name').value.trim();
+      const icon = document.getElementById('fam-icon').value.trim() || '📦';
+      if (!name) return;
+      state.families.push({ id: 'fam_' + Date.now(), name, icon });
+      renderAll();
+      await pushState(true);
+    }
+
+    async function openManageFamiliesModal() {
+      const rows = (state.families || []).map(f => `
+        <div class="flex items-center justify-between bg-slate-900 px-3 py-2 rounded-lg mb-1.5">
+          <span>${f.icon || ''} ${f.name}</span>
+          <button type="button" onclick="deleteFamily('${f.id}')" class="text-xs px-2 py-1 rounded bg-rose-900 text-rose-200">Eliminar</button>
+        </div>
+      `).join('') || '<p class="text-slate-400">Sin familias</p>';
+      await openSwal({ title: 'Administrar Familias', html: `<div class="text-left text-sm">${rows}</div>`, confirmButtonText: 'Cerrar' });
+    }
+
+    async function deleteFamily(id) {
+      state.families = (state.families || []).filter(f => f.id !== id);
+      if (selectedFamily === id) selectedFamily = 'ALL';
+      Swal.close();
+      renderAll();
+      await pushState(true);
+    }
+
+    async function openAddProductModal() {
       const opts = (state.families || []).map(f => `<option value="${f.id}">${f.icon || ''} ${f.name}</option>`).join('');
-      Swal.fire({
+      const nextSlot = HOTKEY_SLOTS[state.products.length] || '';
+      const r = await openSwal({
         title: 'Nuevo Producto',
-        background: '#0f172a', color: '#f8fafc',
         html: `
           <div class="space-y-2 text-left text-sm">
             <input id="p-name" class="swal2-input m-0 w-full" placeholder="Nombre producto" />
@@ -353,56 +449,277 @@
             <input id="p-price" type="number" class="swal2-input m-0 w-full" placeholder="Precio venta IVA incl. ($)" />
             <input id="p-cost" type="number" class="swal2-input m-0 w-full" placeholder="Costo unitario IVA incl. ($)" />
             <input id="p-stock" type="number" class="swal2-input m-0 w-full" placeholder="Stock inicial" value="20" />
-            <input id="p-key" class="swal2-input m-0 w-full" maxlength="2" placeholder="Tecla rápida opcional (ej: H)" />
+            <input id="p-key" class="swal2-input m-0 w-full" maxlength="2" value="${nextSlot}" placeholder="Tecla rápida (1,2,3,Q,W,E,A,S,D,Z,X,C)" />
           </div>
         `,
         showCancelButton: true, confirmButtonText: 'Guardar'
-      }).then(async (r) => {
-        if (!r.isConfirmed) return;
-        const name = document.getElementById('p-name').value.trim();
-        const familyId = document.getElementById('p-fam').value;
-        const price = Number(document.getElementById('p-price').value) || 0;
-        const cost = Number(document.getElementById('p-cost').value) || 0;
-        const stock = Number(document.getElementById('p-stock').value) || 0;
-        const key = document.getElementById('p-key').value.trim().toUpperCase();
-        if (!name || price <= 0) return;
-        state.products.push({ id: 'p_' + Date.now(), key, name, familyId, price, cost, stock });
+      });
+      if (!r.isConfirmed) return;
+      const name = document.getElementById('p-name').value.trim();
+      const familyId = document.getElementById('p-fam').value;
+      const price = Number(document.getElementById('p-price').value) || 0;
+      const cost = Number(document.getElementById('p-cost').value) || 0;
+      const stock = Number(document.getElementById('p-stock').value) || 0;
+      const key = document.getElementById('p-key').value.trim().toUpperCase();
+      if (!name || price <= 0) return;
+      state.products.push({ id: 'p_' + Date.now(), key, name, familyId, price, cost, stock });
+      renderAll();
+      await pushState(true);
+    }
+
+    async function openEditProductModal(id) {
+      const p = (state.products || []).find(x => String(x.id) === String(id));
+      if (!p) return;
+      const opts = (state.families || []).map(f => `<option value="${f.id}" ${f.id === p.familyId ? 'selected' : ''}>${f.icon || ''} ${f.name}</option>`).join('');
+      const r = await openSwal({
+        title: 'Editar Producto',
+        showDenyButton: true,
+        denyButtonText: 'Eliminar',
+        showCancelButton: true,
+        confirmButtonText: 'Guardar cambios',
+        html: `
+          <div class="space-y-2 text-left text-sm">
+            <input id="ep-name" class="swal2-input m-0 w-full" value="${p.name}" placeholder="Nombre" />
+            <select id="ep-fam" class="swal2-select m-0 w-full">${opts}</select>
+            <input id="ep-price" type="number" class="swal2-input m-0 w-full" value="${p.price}" placeholder="Precio venta" />
+            <input id="ep-cost" type="number" class="swal2-input m-0 w-full" value="${p.cost || 0}" placeholder="Costo unitario" />
+            <input id="ep-stock" type="number" class="swal2-input m-0 w-full" value="${p.stock || 0}" placeholder="Stock" />
+            <input id="ep-key" class="swal2-input m-0 w-full" maxlength="2" value="${p.key || ''}" placeholder="Tecla rápida" />
+          </div>
+        `
+      });
+      if (r.isDenied) {
+        state.products = state.products.filter(x => String(x.id) !== String(id));
         renderAll();
         await pushState(true);
+        return;
+      }
+      if (!r.isConfirmed) return;
+      p.name = document.getElementById('ep-name').value.trim() || p.name;
+      p.familyId = document.getElementById('ep-fam').value;
+      p.price = Number(document.getElementById('ep-price').value) || p.price;
+      p.cost = Number(document.getElementById('ep-cost').value) || 0;
+      p.stock = Math.max(0, Number(document.getElementById('ep-stock').value) || 0);
+      p.key = document.getElementById('ep-key').value.trim().toUpperCase();
+      renderAll();
+      await pushState(true);
+    }
+
+    function calcChangeBreakdownCLP(amount) {
+      let rem = Math.max(0, Math.round(amount));
+      const denoms = [20000, 10000, 5000, 2000, 1000, 500, 100, 50, 10];
+      const parts = [];
+      for (const d of denoms) {
+        const count = Math.floor(rem / d);
+        if (count > 0) {
+          parts.push(`${count}x ${clp(d)}`);
+          rem -= count * d;
+        }
+      }
+      return parts.join(' · ') || 'Sin vuelto';
+    }
+
+    function setPayAmount(val, total) {
+      const inp = document.getElementById('pay-amount');
+      if (!inp) return;
+      inp.value = val;
+      updateChangePreview(total);
+    }
+
+    function updateChangePreview(total) {
+      const paid = Number(document.getElementById('pay-amount')?.value) || 0;
+      const diff = paid - total;
+      const box = document.getElementById('change-preview');
+      if (!box) return;
+      if (diff >= 0) {
+        box.className = 'p-3 rounded-lg bg-emerald-950/50 border border-emerald-700/60 text-center';
+        box.innerHTML = `
+          <div class="text-xs text-emerald-300">VUELTO A ENTREGAR</div>
+          <div class="text-2xl font-bold text-emerald-400 mt-0.5">${clp(diff)}</div>
+          <div class="text-[11px] text-emerald-200/80 mt-1">${calcChangeBreakdownCLP(diff)}</div>
+        `;
+      } else {
+        box.className = 'p-3 rounded-lg bg-rose-950/50 border border-rose-700/60 text-center';
+        box.innerHTML = `<div class="text-xs text-rose-300">FALTA DINERO</div><div class="text-2xl font-bold text-rose-400 mt-0.5">${clp(Math.abs(diff))}</div>`;
+      }
+    }
+
+    async function cobrarTicket() {
+      if (!cart.length) return;
+      const total = cart.reduce((s, c) => s + c.price * c.qty, 0);
+      const cost = cart.reduce((s, c) => s + (c.cost || 0) * c.qty, 0);
+      const itemsSnapshot = cart.map(c => ({ ...c }));
+      let paidAmount = total;
+
+      if (selectedPaymentMethod === 'Efectivo') {
+        const quickBills = [total, 1000, 2000, 5000, 10000, 20000, 50000]
+          .filter((v, i, arr) => v >= total && arr.indexOf(v) === i)
+          .slice(0, 6);
+
+        const r = await openSwal({
+          title: `Cobrar ${clp(total)} (Efectivo)`,
+          html: `
+            <div class="space-y-3 text-left text-sm">
+              <div class="flex flex-wrap gap-1.5 justify-center">
+                ${quickBills.map(b => `<button type="button" onclick="setPayAmount(${b}, ${total})" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold border border-slate-700">${b === total ? 'Exacto ' + clp(b) : clp(b)}</button>`).join('')}
+              </div>
+              <div>
+                <label class="text-xs text-slate-400 block mb-1">¿Con cuánto paga el cliente?</label>
+                <input id="pay-amount" type="number" inputmode="numeric" value="${total}" oninput="updateChangePreview(${total})" class="swal2-input m-0 w-full text-center text-lg font-bold" />
+              </div>
+              <div id="change-preview" class="p-3 rounded-lg bg-emerald-950/50 border border-emerald-700/60 text-center">
+                <div class="text-xs text-emerald-300">VUELTO A ENTREGAR</div>
+                <div class="text-2xl font-bold text-emerald-400 mt-0.5">$0</div>
+                <div class="text-[11px] text-emerald-200/80 mt-1">Sin vuelto</div>
+              </div>
+            </div>
+          `,
+          showCancelButton: true,
+          confirmButtonText: 'Confirmar Cobro',
+          cancelButtonText: 'Cancelar',
+          confirmButtonColor: '#10b981',
+          preConfirm: () => {
+            const val = Number(document.getElementById('pay-amount').value) || 0;
+            if (val < total) {
+              Swal.showValidationMessage(`El monto pagado debe ser al menos ${clp(total)}`);
+              return false;
+            }
+            return val;
+          }
+        });
+        if (!r.isConfirmed) return;
+        paidAmount = r.value;
+      }
+
+      const changeAmount = selectedPaymentMethod === 'Efectivo' ? (paidAmount - total) : 0;
+      const acc = computeSaleAccounting(total, cost);
+      const parts = getDateParts(new Date());
+      const sale = {
+        id: Math.floor(100000 + Math.random() * 900000),
+        date: parts.display,
+        isoDate: parts.isoDate,
+        monthKey: parts.monthKey,
+        cashier: 'Caja 1',
+        method: selectedPaymentMethod,
+        status: 'ACTIVA',
+        paidAmount,
+        changeAmount,
+        items: itemsSnapshot,
+        ...acc,
+        note: itemsSnapshot.map(c => `${c.qty}x ${c.name}`).join(' | ')
+      };
+
+      state.sales.unshift(sale);
+      itemsSnapshot.forEach(c => {
+        const p = state.products.find(x => String(x.id) === String(c.id));
+        if (p) p.stock = Math.max(0, (Number(p.stock) || 0) - c.qty);
       });
+      cart = [];
+      renderAll();
+      await pushState(false);
+
+      await openSwal({
+        icon: 'success',
+        title: `Cobro registrado (${selectedPaymentMethod})`,
+        html: `
+          <div class="text-sm space-y-1">
+            <div>Total: <b>${clp(total)}</b></div>
+            <div>Pagó con: <b>${clp(paidAmount)}</b></div>
+            <div class="text-lg text-emerald-400 pt-1">Vuelto: <b>${clp(changeAmount)}</b></div>
+            ${changeAmount > 0 ? `<div class="text-xs text-slate-300">${calcChangeBreakdownCLP(changeAmount)}</div>` : ''}
+          </div>
+        `,
+        confirmButtonText: 'Listo'
+      });
+
+      if (document.getElementById('auto-print-bt').checked) await printSaleTicket(sale);
+    }
+
+    async function toggleVoid(id) {
+      const s = (state.sales || []).find(x => String(x.id) === String(id));
+      if (!s) return;
+      const nextStatus = s.status === 'ANULADA' ? 'ACTIVA' : 'ANULADA';
+      const r = await openSwal({
+        icon: 'warning',
+        title: nextStatus === 'ANULADA' ? `Anular Ticket #${s.id}?` : `Reactivar Ticket #${s.id}?`,
+        text: nextStatus === 'ANULADA' ? 'Se repondrá el stock de los productos si está disponible.' : 'Se descontará nuevamente el stock.',
+        showCancelButton: true,
+        confirmButtonText: 'Confirmar'
+      });
+      if (!r.isConfirmed) return;
+
+      const delta = nextStatus === 'ANULADA' ? 1 : -1;
+      if (Array.isArray(s.items)) {
+        s.items.forEach(c => {
+          const p = state.products.find(x => String(x.id) === String(c.id));
+          if (p) p.stock = Math.max(0, (Number(p.stock) || 0) + (c.qty * delta));
+        });
+      }
+      s.status = nextStatus;
+      renderAll();
+      await pushState(false);
+    }
+
+    async function addMovement() {
+      const type = document.getElementById('mv-type').value;
+      const amount = Number(document.getElementById('mv-amount').value) || 0;
+      const note = document.getElementById('mv-note').value.trim() || (type === 'IN' ? 'Ingreso' : 'Retiro');
+      if (amount <= 0) return;
+      state.movements.unshift({ id: 'mv_' + Date.now(), time: new Date().toLocaleTimeString('es-CL'), cashier: 'Caja 1', type, note, amount });
+      document.getElementById('mv-amount').value = '';
+      document.getElementById('mv-note').value = '';
+      renderAll();
+      await pushState(false);
+    }
+
+    async function cerrarCajaModal() {
+      const activeCash = (state.sales || []).filter(s => s.status !== 'ANULADA' && (s.method || 'Efectivo') === 'Efectivo');
+      const cashSales = activeCash.reduce((a, b) => a + (Number(b.total) || 0), 0);
+      const movIn = (state.movements || []).filter(m => m.type === 'IN').reduce((a, b) => a + (Number(b.amount) || 0), 0);
+      const movOut = (state.movements || []).filter(m => m.type === 'OUT').reduce((a, b) => a + (Number(b.amount) || 0), 0);
+      const opening = Number(state.shift?.openingCash ?? state.config?.openingCash ?? 6000);
+      const expected = opening + cashSales + movIn - movOut;
+      const r = await openSwal({
+        title: 'Cerrar Caja (Efectivo)',
+        html: `<p class="text-sm">Esperado en cajón: <b>${clp(expected)}</b></p><input id="close-cash" type="number" class="swal2-input" value="${expected}" />`,
+        showCancelButton: true, confirmButtonText: 'Registrar Cierre'
+      });
+      if (!r.isConfirmed) return;
+      const counted = Number(document.getElementById('close-cash').value) || 0;
+      state.movements.unshift({
+        id: 'mv_' + Date.now(),
+        time: new Date().toLocaleTimeString('es-CL'),
+        cashier: 'Caja 1',
+        type: 'OUT',
+        note: `Cierre caja (contado ${clp(counted)}, diff ${clp(counted - expected)})`,
+        amount: counted
+      });
+      renderAll();
+      await pushState(true);
     }
 
     async function connectBluetoothPrinter() {
       if (!navigator.bluetooth) {
-        return Swal.fire({ icon: 'info', title: 'Web Bluetooth no disponible', text: 'Usa Chrome/Edge en Android o PC. Igual puedes imprimir el ticket de 58mm desde el navegador.' });
+        return openSwal({ icon: 'info', title: 'Web Bluetooth no disponible', text: 'Usa Chrome/Edge en Android o PC.' });
       }
       try {
         const device = await navigator.bluetooth.requestDevice({
           acceptAllDevices: true,
-          optionalServices: [
-            '000018f0-0000-1000-8000-00805f9b34fb',
-            'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
-            '49535343-fe7d-4ae5-8fa9-9fafd205e455'
-          ]
+          optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '49535343-fe7d-4ae5-8fa9-9fafd205e455']
         });
         const server = await device.gatt.connect();
         const services = await server.getPrimaryServices();
         for (const srv of services) {
           const chars = await srv.getCharacteristics();
           const writable = chars.find(c => c.properties.write || c.properties.writeWithoutResponse);
-          if (writable) {
-            btCharacteristic = writable;
-            break;
-          }
+          if (writable) { btCharacteristic = writable; break; }
         }
         if (btCharacteristic) {
           document.getElementById('bt-btn').textContent = 'BT OK: ' + (device.name || '58mm');
-          Swal.fire({ icon: 'success', title: 'Impresora conectada', text: device.name || '58mm ESC/POS' });
-        } else {
-          Swal.fire({ icon: 'warning', title: 'Conectado sin canal de escritura', text: 'Se usará impresión 58mm del navegador.' });
+          await openSwal({ icon: 'success', title: 'Impresora conectada', text: device.name || '58mm ESC/POS' });
         }
       } catch (err) {
-        Swal.fire({ icon: 'error', title: 'Error Bluetooth', text: err.message });
+        await openSwal({ icon: 'error', title: 'Error Bluetooth', text: err.message });
       }
     }
 
@@ -412,21 +729,11 @@
       const paid = Number(sale.paidAmount) || acc.total;
       const change = Number(sale.changeAmount) || Math.max(0, paid - acc.total);
       const lines = [
-        '\x1b\x40',
-        '\x1b\x61\x01',
-        'OROPEL\n',
-        'Ticket #' + sale.id + '\n',
-        sale.date + '\n',
-        '--------------------------------\n',
-        '\x1b\x61\x00',
-        (sale.note || 'Venta POS') + '\n',
-        '--------------------------------\n',
-        'Neto: ' + clp(acc.netSales) + '\n',
-        'IVA 19%: ' + clp(acc.iva) + '\n',
-        'TOTAL: ' + clp(acc.total) + '\n',
-        'PAGO CON: ' + clp(paid) + '\n',
-        'VUELTO: ' + clp(change) + '\n',
-        'Gracias por su compra!\n\n\n'
+        '\x1b\x40', '\x1b\x61\x01', 'OROPEL\n', 'Ticket #' + sale.id + '\n', sale.date + '\n',
+        'Medio: ' + (sale.method || 'Efectivo') + '\n', '--------------------------------\n', '\x1b\x61\x00',
+        (sale.note || 'Venta POS') + '\n', '--------------------------------\n',
+        'Neto: ' + clp(acc.netSales) + '\n', 'IVA 19%: ' + clp(acc.iva) + '\n', 'TOTAL: ' + clp(acc.total) + '\n',
+        'PAGO CON: ' + clp(paid) + '\n', 'VUELTO: ' + clp(change) + '\n', 'Gracias por su compra!\n\n\n'
       ].join('');
       return enc.encode(lines);
     }
@@ -439,40 +746,28 @@
       if (btCharacteristic) {
         try {
           const data = buildEscPos58mm(sale);
-          const chunkSize = 180;
-          for (let i = 0; i < data.length; i += chunkSize) {
-            const chunk = data.slice(i, i + chunkSize);
+          for (let i = 0; i < data.length; i += 180) {
+            const chunk = data.slice(i, i + 180);
             if (btCharacteristic.properties.writeWithoutResponse) await btCharacteristic.writeValueWithoutResponse(chunk);
             else await btCharacteristic.writeValue(chunk);
           }
           return;
-        } catch (e) {
-          btCharacteristic = null;
-        }
+        } catch (e) { btCharacteristic = null; }
       }
       const area = document.getElementById('ticket-print-area');
       area.innerHTML = `
         <div style="text-align:center;font-weight:bold;">OROPEL</div>
         <div style="text-align:center;">Ticket #${sale.id}</div>
         <div style="text-align:center;">${sale.date}</div>
+        <div style="text-align:center;">Medio: ${sale.method || 'Efectivo'}</div>
         <hr/>
         <div>${(sale.note || 'Venta POS').replace(/\|/g, '<br/>')}</div>
         <hr/>
-        <div style="display:flex;justify-content:space-between;font-size:10px;">
-          <span>Neto</span><span>${clp(acc.netSales)}</span>
-        </div>
-        <div style="display:flex;justify-content:space-between;font-size:10px;">
-          <span>IVA (19% incl.)</span><span>${clp(acc.iva)}</span>
-        </div>
-        <div style="display:flex;justify-content:space-between;font-weight:bold;">
-          <span>TOTAL</span><span>${clp(acc.total)}</span>
-        </div>
-        <div style="display:flex;justify-content:space-between;font-size:10px;margin-top:2px;">
-          <span>Paga con</span><span>${clp(paid)}</span>
-        </div>
-        <div style="display:flex;justify-content:space-between;font-weight:bold;">
-          <span>VUELTO</span><span>${clp(change)}</span>
-        </div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;"><span>Neto</span><span>${clp(acc.netSales)}</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;"><span>IVA (19% incl.)</span><span>${clp(acc.iva)}</span></div>
+        <div style="display:flex;justify-content:space-between;font-weight:bold;"><span>TOTAL</span><span>${clp(acc.total)}</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;margin-top:2px;"><span>Paga con</span><span>${clp(paid)}</span></div>
+        <div style="display:flex;justify-content:space-between;font-weight:bold;"><span>VUELTO</span><span>${clp(change)}</span></div>
       `;
       area.classList.remove('hidden');
       window.print();
@@ -480,8 +775,7 @@
     }
 
     function printLastSale() {
-      if (!state.sales?.length) return;
-      printSaleTicket(state.sales[0]);
+      if (state.sales?.length) printSaleTicket(state.sales[0]);
     }
 
     function addToCart(id) {
@@ -511,183 +805,25 @@
       document.getElementById('cart-total').textContent = clp(total);
     }
 
-    function setPayAmount(val, total) {
-      const inp = document.getElementById('pay-amount');
-      if (!inp) return;
-      inp.value = val;
-      updateChangePreview(total);
-    }
-
-    function updateChangePreview(total) {
-      const paid = Number(document.getElementById('pay-amount')?.value) || 0;
-      const diff = paid - total;
-      const box = document.getElementById('change-preview');
-      if (!box) return;
-      if (diff >= 0) {
-        box.className = 'p-3 rounded-lg bg-emerald-950/50 border border-emerald-700/60 text-center';
-        box.innerHTML = `<div class="text-xs text-emerald-300">VUELTO A ENTREGAR</div><div class="text-2xl font-bold text-emerald-400 mt-0.5">${clp(diff)}</div>`;
-      } else {
-        box.className = 'p-3 rounded-lg bg-rose-950/50 border border-rose-700/60 text-center';
-        box.innerHTML = `<div class="text-xs text-rose-300">FALTA DINERO</div><div class="text-2xl font-bold text-rose-400 mt-0.5">${clp(Math.abs(diff))}</div>`;
-      }
-    }
-
-    async function cobrarTicket() {
-      if (!cart.length) return;
-      const total = cart.reduce((s, c) => s + c.price * c.qty, 0);
-      const cost = cart.reduce((s, c) => s + (c.cost || 0) * c.qty, 0);
-      const quickBills = [total, 1000, 2000, 5000, 10000, 20000]
-        .filter((v, i, arr) => v >= total && arr.indexOf(v) === i)
-        .slice(0, 5);
-
-      const { value: paidAmount, isConfirmed } = await Swal.fire({
-        title: `Cobrar ${clp(total)}`,
-        background: '#0f172a',
-        color: '#f8fafc',
-        html: `
-          <div class="space-y-3 text-left text-sm">
-            <div class="flex flex-wrap gap-1.5 justify-center">
-              ${quickBills.map(b => `<button type="button" onclick="setPayAmount(${b}, ${total})" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold border border-slate-700">${b === total ? 'Exacto ' + clp(b) : clp(b)}</button>`).join('')}
-            </div>
-            <div>
-              <label class="text-xs text-slate-400 block mb-1">¿Con cuánto paga el cliente?</label>
-              <input id="pay-amount" type="number" inputmode="numeric" value="${total}" oninput="updateChangePreview(${total})" class="swal2-input m-0 w-full text-center text-lg font-bold" />
-            </div>
-            <div id="change-preview" class="p-3 rounded-lg bg-emerald-950/50 border border-emerald-700/60 text-center">
-              <div class="text-xs text-emerald-300">VUELTO A ENTREGAR</div>
-              <div class="text-2xl font-bold text-emerald-400 mt-0.5">$0</div>
-            </div>
-          </div>
-        `,
-        showCancelButton: true,
-        confirmButtonText: 'Confirmar Cobro',
-        cancelButtonText: 'Cancelar',
-        confirmButtonColor: '#10b981',
-        preConfirm: () => {
-          const val = Number(document.getElementById('pay-amount').value) || 0;
-          if (val < total) {
-            Swal.showValidationMessage(`El monto pagado debe ser al menos ${clp(total)}`);
-            return false;
-          }
-          return val;
-        }
-      });
-
-      if (!isConfirmed) return;
-      const changeAmount = paidAmount - total;
-      const acc = computeSaleAccounting(total, cost);
-      const sale = {
-        id: Math.floor(100000 + Math.random() * 900000),
-        date: new Date().toLocaleString('es-CL'),
-        cashier: 'Caja 1',
-        method: 'Efectivo',
-        status: 'ACTIVA',
-        paidAmount,
-        changeAmount,
-        ...acc,
-        note: cart.map(c => `${c.qty}x ${c.name}`).join(' | ')
-      };
-      state.sales.unshift(sale);
-      cart.forEach(c => {
-        const p = state.products.find(x => String(x.id) === String(c.id));
-        if (p) p.stock = Math.max(0, (Number(p.stock) || 0) - c.qty);
-      });
-      cart = [];
-      renderAll();
-      await pushState(false);
-
-      Swal.fire({
-        icon: 'success',
-        title: 'Cobro registrado',
-        background: '#0f172a',
-        color: '#f8fafc',
-        html: `
-          <div class="text-sm space-y-1">
-            <div>Total: <b>${clp(total)}</b></div>
-            <div>Pagó con: <b>${clp(paidAmount)}</b></div>
-            <div class="text-lg text-emerald-400 pt-1">Vuelto: <b>${clp(changeAmount)}</b></div>
-          </div>
-        `,
-        confirmButtonText: 'Listo'
-      });
-
-      if (document.getElementById('auto-print-bt').checked) await printSaleTicket(sale);
-    }
-
-    async function toggleVoid(id) {
-      const s = (state.sales || []).find(x => String(x.id) === String(id));
-      if (!s) return;
-      s.status = s.status === 'ANULADA' ? 'ACTIVA' : 'ANULADA';
-      renderAll();
-      await pushState(false);
-    }
-
-    async function addMovement() {
-      const type = document.getElementById('mv-type').value;
-      const amount = Number(document.getElementById('mv-amount').value) || 0;
-      const note = document.getElementById('mv-note').value.trim() || (type === 'IN' ? 'Ingreso' : 'Retiro');
-      if (amount <= 0) return;
-      state.movements.unshift({ id: 'mv_' + Date.now(), time: new Date().toLocaleTimeString('es-CL'), cashier: 'Caja 1', type, note, amount });
-      document.getElementById('mv-amount').value = '';
-      document.getElementById('mv-note').value = '';
-      renderAll();
-      await pushState(false);
-    }
-
-    function cerrarCajaModal() {
-      const active = (state.sales || []).filter(s => s.status !== 'ANULADA');
-      const totalSales = active.reduce((a, b) => a + (Number(b.total) || 0), 0);
-      const movIn = (state.movements || []).filter(m => m.type === 'IN').reduce((a, b) => a + (Number(b.amount) || 0), 0);
-      const movOut = (state.movements || []).filter(m => m.type === 'OUT').reduce((a, b) => a + (Number(b.amount) || 0), 0);
-      const opening = Number(state.shift?.openingCash ?? state.config?.openingCash ?? 6000);
-      const expected = opening + totalSales + movIn - movOut;
-      Swal.fire({
-        title: 'Cerrar Caja',
-        background: '#0f172a', color: '#f8fafc',
-        html: `<p class="text-sm">Esperado en cajón: <b>${clp(expected)}</b></p><input id="close-cash" type="number" class="swal2-input" value="${expected}" />`,
-        showCancelButton: true, confirmButtonText: 'Registrar Cierre'
-      }).then(async (r) => {
-        if (!r.isConfirmed) return;
-        const counted = Number(document.getElementById('close-cash').value) || 0;
-        state.movements.unshift({
-          id: 'mv_' + Date.now(),
-          time: new Date().toLocaleTimeString('es-CL'),
-          cashier: 'Caja 1',
-          type: 'OUT',
-          note: `Cierre caja (contado ${clp(counted)}, diff ${clp(counted - expected)})`,
-          amount: counted
-        });
-        renderAll();
-        await pushState(true);
-      });
-    }
-
     function exportCSV() {
-      const header = ['ID','Fecha','Estado','Metodo','TotalBruto','PagoCon','Vuelto','VentaNeta','IVADebito','CostoBruto','CostoNeto','IVACredito','IVAPagar','MargenNeto','Luz20','Petroleo20','Libre60','Nota'];
+      const header = ['ID','Fecha','Medio','Estado','TotalBruto','PagoCon','Vuelto','VentaNeta','IVADebito','CostoBruto','CostoNeto','IVACredito','IVAPagar','MargenNeto','Luz20','Petroleo20','Libre60','Nota'];
       const rows = (state.sales || []).map(s => {
         const acc = computeSaleAccounting(s.total, s.cost);
         const paid = Number(s.paidAmount) || acc.total;
         const change = Number(s.changeAmount) || Math.max(0, paid - acc.total);
-        return [s.id, s.date, s.status, s.method, acc.total, paid, change, acc.netSales, acc.iva, acc.cost, acc.netCost, acc.ivaCredit, acc.ivaPayable, acc.profit, acc.utility, acc.fuel, acc.net, s.note || ''];
+        return [s.id, s.date, s.method || 'Efectivo', s.status, acc.total, paid, change, acc.netSales, acc.iva, acc.cost, acc.netCost, acc.ivaCredit, acc.ivaPayable, acc.profit, acc.utility, acc.fuel, acc.net, s.note || ''];
       });
       const csv = [header, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-      a.download = 'ventas_oropel_contable.csv';
+      a.download = 'ventas_oropel_v7.csv';
       a.click();
     }
 
-    function matchesMonth(dateStr, filter) {
+    function matchesMonth(sale, filter) {
       if (filter === 'ALL') return true;
-      return String(dateStr || '').includes(filter);
-    }
-
-    function todayPrefixEsCL() {
-      const now = new Date();
-      const dd = String(now.getDate()).padStart(2, '0');
-      const mm = String(now.getMonth() + 1).padStart(2, '0');
-      const yyyy = now.getFullYear();
-      return `${dd}-${mm}-${yyyy}`;
+      if (sale.monthKey) return sale.monthKey === filter;
+      return String(sale.date || '').includes(filter);
     }
 
     function renderFamilies() {
@@ -707,19 +843,74 @@
         (selectedFamily === 'ALL' || p.familyId === selectedFamily) &&
         String(p.name || '').toLowerCase().includes(q)
       );
-      document.getElementById('products-grid').innerHTML = list.map(p => `
-        <button onclick="addToCart('${p.id}')" class="text-left bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-lg p-3">
-          <div class="flex justify-between items-start gap-2">
-            <span class="font-semibold text-sm">${p.name}</span>
-            ${p.key ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">${p.key}</span>` : ''}
+      document.getElementById('products-grid').innerHTML = list.map((p, idx) => {
+        const hk = getProductHotkey(p, idx);
+        return `
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-3 flex flex-col justify-between gap-2">
+            <button onclick="addToCart('${p.id}')" class="text-left hover:text-amber-200">
+              <div class="flex justify-between items-start gap-2">
+                <span class="font-semibold text-sm">${p.name}</span>
+                ${hk ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-mono">${hk}</span>` : ''}
+              </div>
+              <div class="flex justify-between text-xs mt-2">
+                <span class="text-emerald-400 font-bold">${clp(p.price)}</span>
+                <span class="text-slate-400">Stock: ${p.stock}</span>
+              </div>
+            </button>
+            <div class="flex justify-end">
+              <button onclick="openEditProductModal('${p.id}')" class="text-[11px] text-slate-400 hover:text-amber-300">Editar</button>
+            </div>
           </div>
-          <div class="flex justify-between text-xs mt-2">
-            <span class="text-emerald-400 font-bold">${clp(p.price)}</span>
-            <span class="text-slate-400">Stock: ${p.stock}</span>
-          </div>
-        </button>
-      `).join('');
+        `;
+      }).join('');
     }
+
+    function handleSearchKeydown(e) {
+      if (e.key === 'Enter') {
+        const q = e.target.value.trim().toLowerCase();
+        if (!q) return;
+        const match = (state.products || []).find(p => String(p.name || '').toLowerCase().includes(q) || String(p.key || '').toLowerCase() === q);
+        if (match) {
+          addToCart(match.id);
+          e.target.value = '';
+          renderProducts();
+        }
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (!document.getElementById('hotkeys-enabled')?.checked) return;
+      if (isModalOpen || Swal.isVisible()) return;
+      const tag = (e.target?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key === '/') {
+        e.preventDefault();
+        document.getElementById('prod-search')?.focus();
+        return;
+      }
+      if (e.key === 'Enter' && cart.length > 0) {
+        e.preventDefault();
+        cobrarTicket();
+        return;
+      }
+
+      const key = e.key.toUpperCase();
+      const q = (document.getElementById('prod-search').value || '').toLowerCase();
+      const visibleList = (state.products || []).filter(p =>
+        (selectedFamily === 'ALL' || p.familyId === selectedFamily) &&
+        String(p.name || '').toLowerCase().includes(q)
+      );
+      const explicitMatch = (state.products || []).find(p => String(p.key || '').toUpperCase() === key);
+      const slotIndex = HOTKEY_SLOTS.indexOf(key);
+      const slotMatch = slotIndex >= 0 ? visibleList[slotIndex] : null;
+      const target = explicitMatch || slotMatch;
+      if (target) {
+        e.preventDefault();
+        addToCart(target.id);
+      }
+    });
 
     function renderAll() {
       renderFamilies();
@@ -727,16 +918,15 @@
       renderCart();
 
       const mFilter = document.getElementById('month-filter').value;
-      const filteredSales = (state.sales || []).filter(s => matchesMonth(s.date, mFilter));
+      const filteredSales = (state.sales || []).filter(s => matchesMonth(s, mFilter));
       const active = filteredSales.filter(s => s.status !== 'ANULADA');
-      const todayPrefix = todayPrefixEsCL();
-      const todaySales = active.filter(s => String(s.date || '').startsWith(todayPrefix));
+      const todayIso = getDateParts(new Date()).isoDate;
+      const todaySales = active.filter(s => s.isoDate === todayIso);
 
       const totalSales = active.reduce((a, b) => a + (Number(b.total) || 0), 0);
       const totalCost = active.reduce((a, b) => a + (Number(b.cost) || 0), 0);
       const todayTotal = todaySales.reduce((a, b) => a + (Number(b.total) || 0), 0);
 
-      // Cálculo contable sobre totales acumulados (venta y costo incluyen IVA 19%)
       const netSales = Math.round(totalSales / (1 + IVA_RATE));
       const ivaDebit = totalSales - netSales;
       const netCost = Math.round(totalCost / (1 + IVA_RATE));
@@ -749,10 +939,11 @@
       const fuelAmt = Math.round(accountingMargin * 0.20);
       const netAmt = accountingMargin - utilAmt - fuelAmt;
 
+      const cashSales = (state.sales || []).filter(s => s.status !== 'ANULADA' && (s.method || 'Efectivo') === 'Efectivo').reduce((a, b) => a + (Number(b.total) || 0), 0);
       const movIn = (state.movements || []).filter(m => m.type === 'IN').reduce((a, b) => a + (Number(b.amount) || 0), 0);
       const movOut = (state.movements || []).filter(m => m.type === 'OUT').reduce((a, b) => a + (Number(b.amount) || 0), 0);
       const opening = Number(state.shift?.openingCash ?? state.config?.openingCash ?? 6000);
-      const expected = opening + totalSales + movIn - movOut;
+      const expected = opening + cashSales + movIn - movOut;
 
       const metaUtil = Number(state.config?.metaLuz || 30000);
       const metaFuel = Number(state.config?.metaPetroleo || 40000);
@@ -800,6 +991,7 @@
           <tr class="${s.status === 'ANULADA' ? 'opacity-50 line-through' : ''}">
             <td class="py-1.5 font-mono text-xs">${s.id}</td>
             <td class="text-xs">${s.date}</td>
+            <td class="text-xs text-slate-300">${s.method || 'Efectivo'}</td>
             <td><span class="text-xs ${s.status === 'ANULADA' ? 'text-rose-400' : 'text-emerald-400'}">${s.status}</span></td>
             <td class="text-xs">${s.note || ''}</td>
             <td class="text-right text-sky-300">${clp(acc.netSales)}</td>
