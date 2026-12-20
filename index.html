@@ -3,10 +3,59 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OROPEL POS v7 — Contabilidad IVA 19% + Firebase + BT 58mm</title>
+  <title>OROPEL POS v8 — Retro LCD — Contabilidad IVA 19% + Firebase + BT 58mm</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <style>
+    .reg-display {
+      background: radial-gradient(circle at 50% 25%, #163b24 0%, #09180f 75%);
+      border: 2px solid #2b4536;
+      box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.85), 0 0 0 1px #050a07;
+      color: #6ef79f;
+      font-family: "Courier New", Courier, monospace;
+      text-shadow: 0 0 8px rgba(110, 247, 159, 0.45);
+    }
+    .reg-key {
+      background: linear-gradient(180deg, #272c33 0%, #16191e 100%);
+      border: 1px solid #3c4450;
+      border-bottom: 4px solid #0b0d10;
+      border-radius: 8px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 3px 6px rgba(0,0,0,0.45);
+      transition: transform 0.06s ease, border-bottom-width 0.06s ease, box-shadow 0.06s ease;
+    }
+    .reg-key:hover {
+      border-color: #6ef79f;
+    }
+    .reg-key:active, .reg-key.is-pressed {
+      transform: translateY(2px);
+      border-bottom-width: 1px;
+      box-shadow: inset 0 2px 5px rgba(0,0,0,0.65), 0 0 10px rgba(110, 247, 159, 0.25);
+    }
+    .reg-key-action-green {
+      background: linear-gradient(180deg, #16a34a 0%, #14532d 100%);
+      border: 1px solid #4ade80;
+      border-bottom: 4px solid #052e16;
+      color: #ecfdf5;
+    }
+    .reg-key-action-amber {
+      background: linear-gradient(180deg, #d97706 0%, #78350f 100%);
+      border: 1px solid #fbbf24;
+      border-bottom: 4px solid #451a03;
+      color: #fffbeb;
+    }
+    .reg-key-action-dark {
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      border: 1px solid #64748b;
+      border-bottom: 4px solid #0f172a;
+      color: #f8fafc;
+    }
+    .reg-badge-led {
+      background: #07190e;
+      color: #6ef79f;
+      border: 1px solid rgba(110, 247, 159, 0.45);
+      box-shadow: inset 0 0 6px rgba(110, 247, 159, 0.2);
+    }
+
     @media print {
       body * { visibility: hidden; }
       #ticket-print-area, #ticket-print-area * { visibility: visible; }
@@ -20,7 +69,7 @@
   <header class="border-b border-slate-800 bg-slate-900/95 sticky top-0 z-30">
     <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 class="text-lg font-bold text-amber-400">Panel Financiero — OROPEL <span class="text-xs font-mono text-slate-400">v7</span></h1>
+        <h1 class="text-lg font-bold text-amber-400">Panel Financiero — OROPEL <span class="text-xs font-mono text-slate-400">v8</span></h1>
         <p id="fb-status" class="text-xs text-slate-400">Conectando a Firebase RTDB en línea...</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -139,7 +188,7 @@
           <div class="flex flex-wrap gap-2">
             <button onclick="openAddFamilyModal()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold">+ Familia</button>
             <button onclick="openManageFamiliesModal()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold">Familias</button>
-            <button onclick="openAddProductModal()" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold">+ Producto</button>
+            <button onclick="openAddProductModal()" class="px-2.5 py-1.5 reg-key reg-key-action-amber text-xs font-semibold">+ Producto</button>
             <input id="prod-search" oninput="renderProducts()" onkeydown="handleSearchKeydown(event)" placeholder="Buscar o código (/)..." class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" />
           </div>
         </div>
@@ -156,9 +205,9 @@
           <div class="flex justify-between"><span>Venta neta estimada</span><span id="cart-net">$0</span></div>
           <div class="flex justify-between"><span>IVA 19% incluido</span><span id="cart-iva">$0</span></div>
         </div>
-        <div class="border-t border-slate-800 pt-2 flex justify-between font-bold text-lg">
-          <span>Total a pagar</span>
-          <span id="cart-total" class="text-emerald-400">$0</span>
+        <div class="reg-display rounded-lg px-3 py-2 flex justify-between items-center font-bold text-lg">
+          <span class="text-xs tracking-wider uppercase">Total a pagar</span>
+          <span id="cart-total" class="text-2xl">$0</span>
         </div>
         <div class="grid grid-cols-3 gap-1.5 text-xs">
           <button type="button" id="pay-method-efectivo" onclick="setPaymentMethod('Efectivo')" class="py-1.5 rounded-lg font-semibold border bg-emerald-600 border-emerald-500 text-white">Efectivo</button>
@@ -169,8 +218,8 @@
           <input id="auto-print-bt" type="checkbox" checked class="rounded" />
           Imprimir ticket automáticamente al cobrar (BT 58mm / navegador)
         </label>
-        <button onclick="cobrarTicket()" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-bold">Cobrar e Imprimir</button>
-        <button onclick="printLastSale()" class="w-full py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">Reimprimir último ticket</button>
+        <button onclick="cobrarTicket()" class="w-full py-2.5 reg-key reg-key-action-green font-bold tracking-wide">Cobrar e Imprimir</button>
+        <button onclick="printLastSale()" class="w-full py-2 reg-key reg-key-action-dark text-xs">Reimprimir último ticket</button>
       </div>
     </section>
 
@@ -228,7 +277,7 @@
   <script>
     const FIREBASE_DB_URL = 'https://oropel-46dc5-default-rtdb.firebaseio.com';
     const FIREBASE_ROOT = 'oropel_pos';
-    const LOCAL_KEY = 'oropel_pos_live_v7';
+    const LOCAL_KEY = 'oropel_pos_live_v8';
     const IVA_RATE = 0.19;
     const HOTKEY_SLOTS = ['1', '2', '3', 'Q', 'W', 'E', 'A', 'S', 'D', 'Z', 'X', 'C'];
 
@@ -778,12 +827,20 @@
       if (state.sales?.length) printSaleTicket(state.sales[0]);
     }
 
+    function pulseProductKey(id) {
+      const card = document.querySelector(`[data-prod-id="${id}"]`);
+      if (!card) return;
+      card.classList.add('is-pressed');
+      setTimeout(() => card.classList.remove('is-pressed'), 160);
+    }
+
     function addToCart(id) {
       const p = (state.products || []).find(x => String(x.id) === String(id));
       if (!p) return;
       const ex = cart.find(c => String(c.id) === String(id));
       if (ex) ex.qty += 1;
       else cart.push({ id: p.id, name: p.name, price: p.price, cost: p.cost, qty: 1 });
+      pulseProductKey(id);
       renderCart();
     }
 
@@ -816,7 +873,7 @@
       const csv = [header, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-      a.download = 'ventas_oropel_v7.csv';
+      a.download = 'ventas_oropel_v8.csv';
       a.click();
     }
 
@@ -846,19 +903,19 @@
       document.getElementById('products-grid').innerHTML = list.map((p, idx) => {
         const hk = getProductHotkey(p, idx);
         return `
-          <div class="bg-slate-950 border border-slate-800 rounded-lg p-3 flex flex-col justify-between gap-2">
-            <button onclick="addToCart('${p.id}')" class="text-left hover:text-amber-200">
+          <div data-prod-id="${p.id}" class="reg-key p-3 flex flex-col justify-between gap-2">
+            <button onclick="addToCart('${p.id}')" class="text-left hover:text-emerald-200">
               <div class="flex justify-between items-start gap-2">
-                <span class="font-semibold text-sm">${p.name}</span>
-                ${hk ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-mono">${hk}</span>` : ''}
+                <span class="font-semibold text-sm tracking-tight">${p.name}</span>
+                ${hk ? `<span class="text-[10px] px-1.5 py-0.5 rounded reg-badge-led font-mono font-bold">${hk}</span>` : ''}
               </div>
-              <div class="flex justify-between text-xs mt-2">
+              <div class="flex justify-between text-xs mt-2 font-mono">
                 <span class="text-emerald-400 font-bold">${clp(p.price)}</span>
-                <span class="text-slate-400">Stock: ${p.stock}</span>
+                <span class="text-slate-400">STK:${p.stock}</span>
               </div>
             </button>
             <div class="flex justify-end">
-              <button onclick="openEditProductModal('${p.id}')" class="text-[11px] text-slate-400 hover:text-amber-300">Editar</button>
+              <button onclick="openEditProductModal('${p.id}')" class="text-[11px] px-1.5 py-0.5 rounded bg-slate-900/80 text-slate-300 hover:text-emerald-300 border border-slate-700/70">Editar</button>
             </div>
           </div>
         `;
