@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OROPEL POS — Firebase + Bluetooth 58mm</title>
+  <title>OROPEL POS — Contabilidad IVA 19% + Firebase + BT 58mm</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <style>
@@ -40,7 +40,7 @@
   </header>
 
   <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
-    <!-- Fila 1 KPIs (estilo captura clara/oscura) -->
+    <!-- Fila 1 KPIs de Caja y Ventas -->
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
       <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
         <div class="text-xs text-amber-400 font-semibold">CAJA INGRESADA (FONDO)</div>
@@ -53,7 +53,7 @@
         <div id="kpi-today-count" class="text-xs text-slate-400 mt-1">0 tickets activos hoy</div>
       </div>
       <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-        <div class="text-xs text-sky-400 font-semibold">VENTAS ACUMULADAS</div>
+        <div class="text-xs text-sky-400 font-semibold">VENTAS ACUMULADAS (BRUTAS)</div>
         <div id="kpi-sales" class="text-2xl font-bold text-sky-400 mt-1">$0</div>
         <div id="kpi-tickets" class="text-xs text-slate-400 mt-1">0 tickets activos</div>
       </div>
@@ -64,17 +64,25 @@
       </div>
     </section>
 
-    <!-- Fila 2 Widget Distribución 60/20/20 -->
+    <!-- Fila 2 Contabilidad IVA 19% + Distribución 60/20/20 sobre margen neto de IVA -->
     <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="font-semibold text-sm">Distribución de Ganancia</h2>
+        <div>
+          <h2 class="font-semibold text-sm">Distribución Contable de Margen (sin IVA)</h2>
+          <p class="text-xs text-slate-400">IVA Débito 19% separado como pasivo; 60/20/20 calculado sobre (Venta neta − Costo)</p>
+        </div>
         <span class="text-xs px-2.5 py-1 rounded bg-slate-800 text-slate-200 font-mono">60% / 20% / 20%</span>
       </div>
       <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div class="bg-amber-950/30 border border-amber-700/50 rounded-xl p-4">
+          <div class="text-xs text-amber-400">IVA DÉBITO (19% INCL.)</div>
+          <div id="dist-iva" class="text-2xl font-bold text-amber-300 mt-1">$0</div>
+          <div id="dist-net-sales" class="text-xs text-amber-200/70 mt-1">Venta neta: $0</div>
+        </div>
         <div class="bg-slate-950 border border-slate-800 rounded-xl p-4">
-          <div class="text-xs text-slate-400">GANANCIA BRUTA</div>
+          <div class="text-xs text-slate-300">MARGEN BRUTO (NETA − COSTO)</div>
           <div id="dist-gross" class="text-2xl font-bold mt-1">$0</div>
-          <div class="text-xs text-slate-500 mt-1">Ventas − Costo acumulado</div>
+          <div id="dist-gross-raw" class="text-xs text-slate-500 mt-1">Bruta − Costo: $0</div>
         </div>
         <div class="bg-slate-950 border border-slate-800 rounded-xl p-4">
           <div class="text-xs text-sky-400">LUZ Y AGUA (20%)</div>
@@ -92,15 +100,10 @@
           </div>
           <div id="meta-fuel-txt" class="text-xs text-slate-500 mt-1">0% de $40.000</div>
         </div>
-                <div class="bg-amber-950/30 border border-amber-700/50 rounded-xl p-4">
-          <div class="text-xs text-amber-400">IVA DÉBITO (19% INCL.)</div>
-          <div id="dist-iva" class="text-2xl font-bold text-amber-300 mt-1">$0</div>
-          <div id="dist-net-sales" class="text-xs text-amber-200/70 mt-1">Venta neta: $0</div>
-        </div>
         <div class="bg-emerald-950/30 border border-emerald-700/50 rounded-xl p-4">
-          <div class="text-xs text-emerald-400">NETA ANTES DE IMPUESTO (60%)</div>
+          <div class="text-xs text-emerald-400">GANANCIA LIBRE (60%)</div>
           <div id="dist-net" class="text-2xl font-bold text-emerald-400 mt-1">$0</div>
-          <div class="text-xs text-emerald-300/70 mt-1">Ganancia libre disponible</div>
+          <div class="text-xs text-emerald-300/70 mt-1">Antes de PPM/renta y retiros</div>
         </div>
       </div>
     </section>
@@ -125,7 +128,11 @@
           <button onclick="cart=[];renderCart()" class="text-xs text-rose-400 hover:underline">Vaciar</button>
         </div>
         <div id="cart-items" class="space-y-2 max-h-64 overflow-y-auto text-sm"></div>
-        <div class="border-t border-slate-800 pt-3 flex justify-between font-bold text-lg">
+        <div class="border-t border-slate-800 pt-3 space-y-1 text-xs text-slate-400">
+          <div class="flex justify-between"><span>Venta neta estimada</span><span id="cart-net">$0</span></div>
+          <div class="flex justify-between"><span>IVA 19% incluido</span><span id="cart-iva">$0</span></div>
+        </div>
+        <div class="border-t border-slate-800 pt-2 flex justify-between font-bold text-lg">
           <span>Total a pagar</span>
           <span id="cart-total" class="text-emerald-400">$0</span>
         </div>
@@ -168,7 +175,7 @@
       <div class="overflow-x-auto">
         <table class="w-full text-sm text-left">
           <thead class="text-slate-400 border-b border-slate-800">
-            <tr><th class="py-2">ID</th><th>Fecha</th><th>Estado</th><th>Nota</th><th class="text-right">Total</th><th class="text-right">Acción</th></tr>
+            <tr><th class="py-2">ID</th><th>Fecha</th><th>Estado</th><th>Nota</th><th class="text-right">IVA</th><th class="text-right">Total</th><th class="text-right">Acción</th></tr>
           </thead>
           <tbody id="sales-tbody" class="divide-y divide-slate-800/60"></tbody>
         </table>
@@ -181,8 +188,9 @@
   <script>
     const FIREBASE_DB_URL = 'https://oropel-46dc5-default-rtdb.firebaseio.com';
     const FIREBASE_ROOT = 'oropel_pos';
-    const LOCAL_KEY = 'oropel_pos_auto_v2';
-    const SEED_DATA = {"meta": {"brand": "OROPEL", "currency": "CLP", "source": "ventas_oropel.csv + capturas"}, "config": {"pctFree": 60, "pctUtil": 20, "pctFuel": 20, "openingCash": 6000, "metaLuz": 30000, "metaPetroleo": 40000}, "families": [{"id": "fam_individuales", "name": "Individuales", "icon": "🍦"}, {"id": "fam_barquillo", "name": "Barquillo", "icon": "🍨"}, {"id": "fam_bebidas", "name": "Bebidas", "icon": "🥤"}, {"id": "fam_panaderia", "name": "Panaderia", "icon": "🥖"}, {"id": "fam_ofertas", "name": "Ofertas", "icon": "🏷️"}, {"id": "fam_topings", "name": "Topings", "icon": "🍫"}, {"id": "fam_cafeteria", "name": "Cafeteria", "icon": "☕"}], "products": [{"id": "p1", "key": "1", "name": "Palito Piña", "familyId": "fam_individuales", "price": 300, "cost": 150, "stock": 119}, {"id": "p2", "key": "2", "name": "Chocolito", "familyId": "fam_individuales", "price": 500, "cost": 240, "stock": 27}, {"id": "p3", "key": "3", "name": "Paletas de Crema", "familyId": "fam_individuales", "price": 450, "cost": 240, "stock": 37}, {"id": "p4", "key": "Q", "name": "Cassatin Milano", "familyId": "fam_individuales", "price": 700, "cost": 420, "stock": 21}, {"id": "p5", "key": "W", "name": "Cassata Piña 1 Lt.", "familyId": "fam_individuales", "price": 2150, "cost": 1150, "stock": 4}, {"id": "p6", "key": "E", "name": "Cassata Milano 1 Lt.", "familyId": "fam_individuales", "price": 2300, "cost": 1300, "stock": 7}, {"id": "p7", "key": "A", "name": "Cassata Pasas al Ron 1 Lt.", "familyId": "fam_individuales", "price": 2500, "cost": 1450, "stock": 2}, {"id": "p8", "key": "S", "name": "Barquillo Simple", "familyId": "fam_barquillo", "price": 1200, "cost": 235, "stock": 295}, {"id": "p9", "key": "D", "name": "Barquillo Doble", "familyId": "fam_barquillo", "price": 1600, "cost": 363, "stock": 132}, {"id": "p10", "key": "Z", "name": "Bebida Serrano 2 Lt.", "familyId": "fam_bebidas", "price": 1200, "cost": 600, "stock": 24}, {"id": "p11", "key": "X", "name": "Score 500ml", "familyId": "fam_bebidas", "price": 1500, "cost": 850, "stock": 22}, {"id": "p12", "key": "C", "name": "Rockstar Energy 500ml", "familyId": "fam_bebidas", "price": 1500, "cost": 980, "stock": 11}, {"id": "p13", "key": "", "name": "Pan Amasado", "familyId": "fam_panaderia", "price": 250, "cost": 90, "stock": 347}, {"id": "p14", "key": "", "name": "Energeticas", "familyId": "fam_ofertas", "price": 1000, "cost": 900, "stock": 8}, {"id": "p15", "key": "", "name": "Helados", "familyId": "fam_ofertas", "price": 1000, "cost": 200, "stock": 98}, {"id": "p16", "key": "", "name": "Pan de Completo", "familyId": "fam_panaderia", "price": 250, "cost": 98, "stock": 400}, {"id": "p17", "key": "", "name": "Crema", "familyId": "fam_topings", "price": 400, "cost": 250, "stock": 16}, {"id": "p18", "key": "", "name": "Salsa Chocolate", "familyId": "fam_topings", "price": 300, "cost": 200, "stock": 15}, {"id": "p19", "key": "", "name": "Bebida Individual", "familyId": "fam_bebidas", "price": 700, "cost": 300, "stock": 0}, {"id": "p20", "key": "", "name": "Pan", "familyId": "fam_ofertas", "price": 200, "cost": 90, "stock": 90}, {"id": "p21", "key": "", "name": "Cafe Helado", "familyId": "fam_cafeteria", "price": 3500, "cost": 1000, "stock": 10}], "sales": [{"id": 409572, "date": "20-12-2026, 1:50:09 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1000, "cost": 900, "profit": 100, "utility": 20, "fuel": 20, "net": 60, "note": ""}, {"id": 840478, "date": "20-12-2026, 1:40:40 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1000, "cost": 360, "profit": 640, "utility": 128, "fuel": 128, "net": 384, "note": ""}, {"id": 826715, "date": "20-12-2026, 1:40:26 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 300, "cost": 150, "profit": 150, "utility": 30, "fuel": 30, "net": 90, "note": ""}, {"id": 816785, "date": "20-12-2026, 1:40:16 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 3200, "cost": 726, "profit": 2474, "utility": 495, "fuel": 495, "net": 1484, "note": ""}, {"id": 740505, "date": "20-12-2026, 1:05:40 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 500, "cost": 240, "profit": 260, "utility": 52, "fuel": 52, "net": 156, "note": ""}, {"id": 564554, "date": "20-12-2026, 1:02:44 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1900, "cost": 1080, "profit": 820, "utility": 164, "fuel": 164, "net": 492, "note": ""}, {"id": 274468, "date": "20-12-2026, 12:57:54 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ANULADA", "total": 450, "cost": 240, "profit": 210, "utility": 42, "fuel": 42, "net": 126, "note": "Error de cobro"}, {"id": 788162, "date": "20-12-2026, 12:33:08 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1000, "cost": 480, "profit": 520, "utility": 104, "fuel": 104, "net": 312, "note": ""}, {"id": 638916, "date": "20-12-2026, 12:30:38 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 2600, "cost": 843, "profit": 1757, "utility": 351, "fuel": 351, "net": 1054, "note": ""}, {"id": 647146, "date": "20-12-2026, 11:57:27 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 3000, "cost": 1440, "profit": 1560, "utility": 312, "fuel": 312, "net": 936, "note": ""}, {"id": 463353, "date": "20-12-2026, 11:54:23 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 950, "cost": 480, "profit": 470, "utility": 94, "fuel": 94, "net": 282, "note": ""}, {"id": 411331, "date": "20-12-2026, 11:53:31 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 5000, "cost": 2720, "profit": 2280, "utility": 456, "fuel": 456, "net": 1368, "note": ""}, {"id": 29344, "date": "20-12-2026, 11:47:09 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 4800, "cost": 1089, "profit": 3711, "utility": 742, "fuel": 742, "net": 2227, "note": ""}, {"id": 103162, "date": "20-12-2026, 11:31:43 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 3600, "cost": 705, "profit": 2895, "utility": 579, "fuel": 579, "net": 1737, "note": ""}, {"id": 197005, "date": "20-12-2026, 11:16:37 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1600, "cost": 363, "profit": 1237, "utility": 247, "fuel": 247, "net": 742, "note": ""}, {"id": 259738, "date": "20-12-2026, 11:00:59 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ANULADA", "total": 1200, "cost": 235, "profit": 965, "utility": 193, "fuel": 193, "net": 579, "note": "Error de cobro"}, {"id": 684669, "date": "20-12-2026, 10:51:24 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 3200, "cost": 726, "profit": 2474, "utility": 495, "fuel": 495, "net": 1484, "note": ""}, {"id": 171508, "date": "20-12-2026, 10:42:51 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1500, "cost": 850, "profit": 650, "utility": 130, "fuel": 130, "net": 390, "note": ""}, {"id": 93692, "date": "19-12-2026, 6:51:33 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1600, "cost": 363, "profit": 1237, "utility": 247, "fuel": 247, "net": 742, "note": ""}, {"id": 569876, "date": "19-12-2026, 6:42:49 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 2000, "cost": 900, "profit": 1100, "utility": 220, "fuel": 220, "net": 660, "note": ""}, {"id": 274982, "date": "19-12-2026, 6:37:54 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1000, "cost": 360, "profit": 640, "utility": 128, "fuel": 128, "net": 384, "note": ""}, {"id": 952844, "date": "19-12-2026, 6:32:32 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1000, "cost": 360, "profit": 640, "utility": 128, "fuel": 128, "net": 384, "note": ""}, {"id": 984937, "date": "19-12-2026, 6:16:24 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 2800, "cost": 598, "profit": 2202, "utility": 440, "fuel": 440, "net": 1321, "note": ""}, {"id": 413024, "date": "19-12-2026, 6:06:53 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 4700, "cost": 1706, "profit": 2994, "utility": 599, "fuel": 599, "net": 1796, "note": ""}, {"id": 249598, "date": "19-12-2026, 5:47:29 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 3200, "cost": 726, "profit": 2474, "utility": 495, "fuel": 495, "net": 1484, "note": ""}, {"id": 716579, "date": "19-12-2026, 5:38:36 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1600, "cost": 363, "profit": 1237, "utility": 247, "fuel": 247, "net": 742, "note": ""}, {"id": 975823, "date": "19-12-2026, 5:26:15 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1600, "cost": 363, "profit": 1237, "utility": 247, "fuel": 247, "net": 742, "note": ""}, {"id": 356914, "date": "19-12-2026, 4:25:56 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1600, "cost": 363, "profit": 1237, "utility": 247, "fuel": 247, "net": 742, "note": ""}, {"id": 880785, "date": "19-12-2026, 5:08:00 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 700, "cost": 300, "profit": 400, "utility": 80, "fuel": 80, "net": 240, "note": ""}, {"id": 868857, "date": "19-12-2026, 4:51:08 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1400, "cost": 600, "profit": 800, "utility": 160, "fuel": 160, "net": 480, "note": ""}, {"id": 899479, "date": "19-12-2026, 2:04:59 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 900, "cost": 480, "profit": 420, "utility": 84, "fuel": 84, "net": 252, "note": ""}, {"id": 591654, "date": "19-12-2026, 1:09:51 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 6000, "cost": 2160, "profit": 3840, "utility": 768, "fuel": 768, "net": 2304, "note": ""}, {"id": 937382, "date": "18-12-2026, 11:22:17 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 12700, "cost": 5365, "profit": 7335, "utility": 1467, "fuel": 1467, "net": 4401, "note": ""}], "movements": [{"id": "mv_1", "time": "11:56:58 a. m.", "cashier": "Caja 1", "type": "IN", "note": "Ventas Anteriores", "amount": 6000}, {"id": "mv_2", "time": "12:04:41 p. m.", "cashier": "Caja 1", "type": "OUT", "note": "Anula Ingreso anterior", "amount": 6000}, {"id": "mv_3", "time": "6:09:36 p. m.", "cashier": "Caja 1", "type": "OUT", "note": "Retiro ventas 18-12", "amount": 12700}, {"id": "mv_4", "time": "6:53:24 p. m.", "cashier": "Caja 1", "type": "IN", "note": "Anula Retiro", "amount": 12700}, {"id": "mv_5", "time": "10:07:32 a. m.", "cashier": "Caja 1", "type": "OUT", "note": "Retiro caja", "amount": 42800}], "shift": {"open": true, "cashier": "Caja 1", "openingCash": 6000}};
+    const LOCAL_KEY = 'oropel_pos_auto_v3';
+    const IVA_RATE = 0.19;
+    const SEED_DATA = {"meta": {"brand": "OROPEL", "currency": "CLP", "ivaRate": 0.19, "source": "ventas_oropel.csv + capturas"}, "config": {"pctFree": 60, "pctUtil": 20, "pctFuel": 20, "openingCash": 6000, "metaLuz": 30000, "metaPetroleo": 40000}, "families": [{"id": "fam_individuales", "name": "Individuales", "icon": "🍦"}, {"id": "fam_barquillo", "name": "Barquillo", "icon": "🍨"}, {"id": "fam_bebidas", "name": "Bebidas", "icon": "🥤"}, {"id": "fam_panaderia", "name": "Panaderia", "icon": "🥖"}, {"id": "fam_ofertas", "name": "Ofertas", "icon": "🏷️"}, {"id": "fam_topings", "name": "Topings", "icon": "🍫"}, {"id": "fam_cafeteria", "name": "Cafeteria", "icon": "☕"}], "products": [{"id": "p1", "key": "1", "name": "Palito Piña", "familyId": "fam_individuales", "price": 300, "cost": 150, "stock": 119}, {"id": "p2", "key": "2", "name": "Chocolito", "familyId": "fam_individuales", "price": 500, "cost": 240, "stock": 27}, {"id": "p3", "key": "3", "name": "Paletas de Crema", "familyId": "fam_individuales", "price": 450, "cost": 240, "stock": 37}, {"id": "p4", "key": "Q", "name": "Cassatin Milano", "familyId": "fam_individuales", "price": 700, "cost": 420, "stock": 21}, {"id": "p5", "key": "W", "name": "Cassata Piña 1 Lt.", "familyId": "fam_individuales", "price": 2150, "cost": 1150, "stock": 4}, {"id": "p6", "key": "E", "name": "Cassata Milano 1 Lt.", "familyId": "fam_individuales", "price": 2300, "cost": 1300, "stock": 7}, {"id": "p7", "key": "A", "name": "Cassata Pasas al Ron 1 Lt.", "familyId": "fam_individuales", "price": 2500, "cost": 1450, "stock": 2}, {"id": "p8", "key": "S", "name": "Barquillo Simple", "familyId": "fam_barquillo", "price": 1200, "cost": 235, "stock": 295}, {"id": "p9", "key": "D", "name": "Barquillo Doble", "familyId": "fam_barquillo", "price": 1600, "cost": 363, "stock": 132}, {"id": "p10", "key": "Z", "name": "Bebida Serrano 2 Lt.", "familyId": "fam_bebidas", "price": 1200, "cost": 600, "stock": 24}, {"id": "p11", "key": "X", "name": "Score 500ml", "familyId": "fam_bebidas", "price": 1500, "cost": 850, "stock": 22}, {"id": "p12", "key": "C", "name": "Rockstar Energy 500ml", "familyId": "fam_bebidas", "price": 1500, "cost": 980, "stock": 11}, {"id": "p13", "key": "", "name": "Pan Amasado", "familyId": "fam_panaderia", "price": 250, "cost": 90, "stock": 347}, {"id": "p14", "key": "", "name": "Energeticas", "familyId": "fam_ofertas", "price": 1000, "cost": 900, "stock": 8}, {"id": "p15", "key": "", "name": "Helados", "familyId": "fam_ofertas", "price": 1000, "cost": 200, "stock": 98}, {"id": "p16", "key": "", "name": "Pan de Completo", "familyId": "fam_panaderia", "price": 250, "cost": 98, "stock": 400}, {"id": "p17", "key": "", "name": "Crema", "familyId": "fam_topings", "price": 400, "cost": 250, "stock": 16}, {"id": "p18", "key": "", "name": "Salsa Chocolate", "familyId": "fam_topings", "price": 300, "cost": 200, "stock": 15}, {"id": "p19", "key": "", "name": "Bebida Individual", "familyId": "fam_bebidas", "price": 700, "cost": 300, "stock": 0}, {"id": "p20", "key": "", "name": "Pan", "familyId": "fam_ofertas", "price": 200, "cost": 90, "stock": 90}, {"id": "p21", "key": "", "name": "Cafe Helado", "familyId": "fam_cafeteria", "price": 3500, "cost": 1000, "stock": 10}], "sales": [{"id": 409572, "date": "20-12-2026, 1:50:09 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1000, "cost": 900, "netSales": 840, "iva": 160, "profit": -60, "utility": -12, "fuel": -12, "net": -36, "note": ""}, {"id": 840478, "date": "20-12-2026, 1:40:40 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1000, "cost": 360, "netSales": 840, "iva": 160, "profit": 480, "utility": 96, "fuel": 96, "net": 288, "note": ""}, {"id": 826715, "date": "20-12-2026, 1:40:26 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 300, "cost": 150, "netSales": 252, "iva": 48, "profit": 102, "utility": 20, "fuel": 20, "net": 62, "note": ""}, {"id": 816785, "date": "20-12-2026, 1:40:16 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 3200, "cost": 726, "netSales": 2689, "iva": 511, "profit": 1963, "utility": 393, "fuel": 393, "net": 1177, "note": ""}, {"id": 740505, "date": "20-12-2026, 1:05:40 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 500, "cost": 240, "netSales": 420, "iva": 80, "profit": 180, "utility": 36, "fuel": 36, "net": 108, "note": ""}, {"id": 564554, "date": "20-12-2026, 1:02:44 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1900, "cost": 1080, "netSales": 1597, "iva": 303, "profit": 517, "utility": 103, "fuel": 103, "net": 311, "note": ""}, {"id": 274468, "date": "20-12-2026, 12:57:54 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ANULADA", "total": 450, "cost": 240, "netSales": 378, "iva": 72, "profit": 138, "utility": 28, "fuel": 28, "net": 82, "note": "Error de cobro"}, {"id": 788162, "date": "20-12-2026, 12:33:08 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1000, "cost": 480, "netSales": 840, "iva": 160, "profit": 360, "utility": 72, "fuel": 72, "net": 216, "note": ""}, {"id": 638916, "date": "20-12-2026, 12:30:38 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 2600, "cost": 843, "netSales": 2185, "iva": 415, "profit": 1342, "utility": 268, "fuel": 268, "net": 806, "note": ""}, {"id": 647146, "date": "20-12-2026, 11:57:27 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 3000, "cost": 1440, "netSales": 2521, "iva": 479, "profit": 1081, "utility": 216, "fuel": 216, "net": 649, "note": ""}, {"id": 463353, "date": "20-12-2026, 11:54:23 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 950, "cost": 480, "netSales": 798, "iva": 152, "profit": 318, "utility": 64, "fuel": 64, "net": 190, "note": ""}, {"id": 411331, "date": "20-12-2026, 11:53:31 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 5000, "cost": 2720, "netSales": 4202, "iva": 798, "profit": 1482, "utility": 296, "fuel": 296, "net": 890, "note": ""}, {"id": 29344, "date": "20-12-2026, 11:47:09 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 4800, "cost": 1089, "netSales": 4034, "iva": 766, "profit": 2945, "utility": 589, "fuel": 589, "net": 1767, "note": ""}, {"id": 103162, "date": "20-12-2026, 11:31:43 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 3600, "cost": 705, "netSales": 3025, "iva": 575, "profit": 2320, "utility": 464, "fuel": 464, "net": 1392, "note": ""}, {"id": 197005, "date": "20-12-2026, 11:16:37 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1600, "cost": 363, "netSales": 1345, "iva": 255, "profit": 982, "utility": 196, "fuel": 196, "net": 590, "note": ""}, {"id": 259738, "date": "20-12-2026, 11:00:59 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ANULADA", "total": 1200, "cost": 235, "netSales": 1008, "iva": 192, "profit": 773, "utility": 155, "fuel": 155, "net": 463, "note": "Error de cobro"}, {"id": 684669, "date": "20-12-2026, 10:51:24 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 3200, "cost": 726, "netSales": 2689, "iva": 511, "profit": 1963, "utility": 393, "fuel": 393, "net": 1177, "note": ""}, {"id": 171508, "date": "20-12-2026, 10:42:51 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1500, "cost": 850, "netSales": 1261, "iva": 239, "profit": 411, "utility": 82, "fuel": 82, "net": 247, "note": ""}, {"id": 93692, "date": "19-12-2026, 6:51:33 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1600, "cost": 363, "netSales": 1345, "iva": 255, "profit": 982, "utility": 196, "fuel": 196, "net": 590, "note": ""}, {"id": 569876, "date": "19-12-2026, 6:42:49 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 2000, "cost": 900, "netSales": 1681, "iva": 319, "profit": 781, "utility": 156, "fuel": 156, "net": 469, "note": ""}, {"id": 274982, "date": "19-12-2026, 6:37:54 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1000, "cost": 360, "netSales": 840, "iva": 160, "profit": 480, "utility": 96, "fuel": 96, "net": 288, "note": ""}, {"id": 952844, "date": "19-12-2026, 6:32:32 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1000, "cost": 360, "netSales": 840, "iva": 160, "profit": 480, "utility": 96, "fuel": 96, "net": 288, "note": ""}, {"id": 984937, "date": "19-12-2026, 6:16:24 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 2800, "cost": 598, "netSales": 2353, "iva": 447, "profit": 1755, "utility": 351, "fuel": 351, "net": 1053, "note": ""}, {"id": 413024, "date": "19-12-2026, 6:06:53 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 4700, "cost": 1706, "netSales": 3950, "iva": 750, "profit": 2244, "utility": 449, "fuel": 449, "net": 1346, "note": ""}, {"id": 249598, "date": "19-12-2026, 5:47:29 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 3200, "cost": 726, "netSales": 2689, "iva": 511, "profit": 1963, "utility": 393, "fuel": 393, "net": 1177, "note": ""}, {"id": 716579, "date": "19-12-2026, 5:38:36 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1600, "cost": 363, "netSales": 1345, "iva": 255, "profit": 982, "utility": 196, "fuel": 196, "net": 590, "note": ""}, {"id": 975823, "date": "19-12-2026, 5:26:15 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1600, "cost": 363, "netSales": 1345, "iva": 255, "profit": 982, "utility": 196, "fuel": 196, "net": 590, "note": ""}, {"id": 356914, "date": "19-12-2026, 4:25:56 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1600, "cost": 363, "netSales": 1345, "iva": 255, "profit": 982, "utility": 196, "fuel": 196, "net": 590, "note": ""}, {"id": 880785, "date": "19-12-2026, 5:08:00 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 700, "cost": 300, "netSales": 588, "iva": 112, "profit": 288, "utility": 58, "fuel": 58, "net": 172, "note": ""}, {"id": 868857, "date": "19-12-2026, 4:51:08 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1400, "cost": 600, "netSales": 1176, "iva": 224, "profit": 576, "utility": 115, "fuel": 115, "net": 346, "note": ""}, {"id": 899479, "date": "19-12-2026, 2:04:59 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 900, "cost": 480, "netSales": 756, "iva": 144, "profit": 276, "utility": 55, "fuel": 55, "net": 166, "note": ""}, {"id": 591654, "date": "19-12-2026, 1:09:51 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 6000, "cost": 2160, "netSales": 5042, "iva": 958, "profit": 2882, "utility": 576, "fuel": 576, "net": 1730, "note": ""}, {"id": 937382, "date": "18-12-2026, 11:22:17 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 12700, "cost": 5365, "netSales": 10672, "iva": 2028, "profit": 5307, "utility": 1061, "fuel": 1061, "net": 3185, "note": ""}], "movements": [{"id": "mv_1", "time": "11:56:58 a. m.", "cashier": "Caja 1", "type": "IN", "note": "Ventas Anteriores", "amount": 6000}, {"id": "mv_2", "time": "12:04:41 p. m.", "cashier": "Caja 1", "type": "OUT", "note": "Anula Ingreso anterior", "amount": 6000}, {"id": "mv_3", "time": "6:09:36 p. m.", "cashier": "Caja 1", "type": "OUT", "note": "Retiro ventas 18-12", "amount": 12700}, {"id": "mv_4", "time": "6:53:24 p. m.", "cashier": "Caja 1", "type": "IN", "note": "Anula Retiro", "amount": 12700}, {"id": "mv_5", "time": "10:07:32 a. m.", "cashier": "Caja 1", "type": "OUT", "note": "Retiro caja", "amount": 42800}], "shift": {"open": true, "cashier": "Caja 1", "openingCash": 6000}};
 
     let state = structuredClone(SEED_DATA);
     let selectedFamily = 'ALL';
@@ -192,15 +200,39 @@
     const clp = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL');
     const endpoint = () => `${FIREBASE_DB_URL.replace(/\/+$/, '')}/${FIREBASE_ROOT}.json`;
 
+    function computeSaleAccounting(total, cost) {
+      const t = Number(total) || 0;
+      const c = Number(cost) || 0;
+      const netSales = Math.round(t / (1 + IVA_RATE));
+      const iva = t - netSales;
+      const profit = netSales - c; // Margen contable sin IVA
+      const utility = Math.round(profit * 0.20);
+      const fuel = Math.round(profit * 0.20);
+      const net = profit - utility - fuel;
+      return { total: t, cost: c, netSales, iva, profit, utility, fuel, net };
+    }
+
+    function normalizeSalesArray(arr) {
+      if (!Array.isArray(arr)) return [];
+      return arr.map(s => {
+        const acc = computeSaleAccounting(s.total, s.cost);
+        return { ...s, ...acc };
+      });
+    }
+
     function saveLocal() { localStorage.setItem(LOCAL_KEY, JSON.stringify(state)); }
     function loadLocal() {
       try {
         const raw = localStorage.getItem(LOCAL_KEY);
-        if (raw) state = { ...structuredClone(SEED_DATA), ...JSON.parse(raw) };
+        if (raw) {
+          state = { ...structuredClone(SEED_DATA), ...JSON.parse(raw) };
+          state.sales = normalizeSalesArray(state.sales);
+        }
       } catch (e) {}
     }
 
     async function pushState(showToast = false) {
+      state.sales = normalizeSalesArray(state.sales);
       saveLocal();
       try {
         const res = await fetch(endpoint(), {
@@ -229,6 +261,7 @@
         const data = await res.json();
         if (data && typeof data === 'object' && Array.isArray(data.products)) {
           state = { ...structuredClone(SEED_DATA), ...data };
+          state.sales = normalizeSalesArray(state.sales);
           saveLocal();
           renderAll();
           document.getElementById('fb-status').textContent = 'Firebase conectado · ' + new Date().toLocaleTimeString('es-CL');
@@ -241,7 +274,6 @@
       }
     }
 
-    // --- FAMILIAS Y PRODUCTOS ---
     function openAddFamilyModal() {
       Swal.fire({
         title: 'Nueva Familia',
@@ -271,7 +303,7 @@
           <div class="space-y-2 text-left text-sm">
             <input id="p-name" class="swal2-input m-0 w-full" placeholder="Nombre producto" />
             <select id="p-fam" class="swal2-select m-0 w-full">${opts}</select>
-            <input id="p-price" type="number" class="swal2-input m-0 w-full" placeholder="Precio venta ($)" />
+            <input id="p-price" type="number" class="swal2-input m-0 w-full" placeholder="Precio venta IVA incl. ($)" />
             <input id="p-cost" type="number" class="swal2-input m-0 w-full" placeholder="Costo unitario ($)" />
             <input id="p-stock" type="number" class="swal2-input m-0 w-full" placeholder="Stock inicial" value="20" />
             <input id="p-key" class="swal2-input m-0 w-full" maxlength="2" placeholder="Tecla rápida opcional (ej: H)" />
@@ -293,7 +325,6 @@
       });
     }
 
-    // --- BLUETOOTH 58mm ESC/POS + IMPRESIÓN ---
     async function connectBluetoothPrinter() {
       if (!navigator.bluetooth) {
         return Swal.fire({ icon: 'info', title: 'Web Bluetooth no disponible', text: 'Usa Chrome/Edge en Android o PC. Igual puedes imprimir el ticket de 58mm desde el navegador.' });
@@ -330,6 +361,7 @@
 
     function buildEscPos58mm(sale) {
       const enc = new TextEncoder();
+      const acc = computeSaleAccounting(sale.total, sale.cost);
       const lines = [
         '\x1b\x40',
         '\x1b\x61\x01',
@@ -340,7 +372,9 @@
         '\x1b\x61\x00',
         (sale.note || 'Venta POS') + '\n',
         '--------------------------------\n',
-        'TOTAL: ' + clp(sale.total) + '\n',
+        'Neto: ' + clp(acc.netSales) + '\n',
+        'IVA 19%: ' + clp(acc.iva) + '\n',
+        'TOTAL: ' + clp(acc.total) + '\n',
         'Gracias por su compra!\n\n\n'
       ].join('');
       return enc.encode(lines);
@@ -348,6 +382,7 @@
 
     async function printSaleTicket(sale) {
       if (!sale) return;
+      const acc = computeSaleAccounting(sale.total, sale.cost);
       if (btCharacteristic) {
         try {
           const data = buildEscPos58mm(sale);
@@ -371,10 +406,13 @@
         <div>${(sale.note || 'Venta POS').replace(/\|/g, '<br/>')}</div>
         <hr/>
         <div style="display:flex;justify-content:space-between;font-size:10px;">
-          <span>IVA (19% incl.)</span><span>${clp(sale.total - (sale.total / 1.19))}</span>
+          <span>Neto</span><span>${clp(acc.netSales)}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;">
+          <span>IVA (19% incl.)</span><span>${clp(acc.iva)}</span>
         </div>
         <div style="display:flex;justify-content:space-between;font-weight:bold;">
-          <span>TOTAL</span><span>${clp(sale.total)}</span>
+          <span>TOTAL</span><span>${clp(acc.total)}</span>
         </div>
       `;
       area.classList.remove('hidden');
@@ -387,7 +425,6 @@
       printSaleTicket(state.sales[0]);
     }
 
-    // --- CARRITO, COBRO, MOVIMIENTOS, CIERRE ---
     function addToCart(id) {
       const p = (state.products || []).find(x => String(x.id) === String(id));
       if (!p) return;
@@ -408,24 +445,25 @@
           </div>
         </div>
       `).join('') || '<p class="text-slate-500">Ticket vacío</p>';
-      document.getElementById('cart-total').textContent = clp(cart.reduce((s, c) => s + c.price * c.qty, 0));
+      const total = cart.reduce((s, c) => s + c.price * c.qty, 0);
+      const acc = computeSaleAccounting(total, 0);
+      document.getElementById('cart-net').textContent = clp(acc.netSales);
+      document.getElementById('cart-iva').textContent = clp(acc.iva);
+      document.getElementById('cart-total').textContent = clp(total);
     }
 
     async function cobrarTicket() {
       if (!cart.length) return;
       const total = cart.reduce((s, c) => s + c.price * c.qty, 0);
       const cost = cart.reduce((s, c) => s + (c.cost || 0) * c.qty, 0);
-      const profit = total - cost;
+      const acc = computeSaleAccounting(total, cost);
       const sale = {
         id: Math.floor(100000 + Math.random() * 900000),
         date: new Date().toLocaleString('es-CL'),
         cashier: 'Caja 1',
         method: 'Efectivo',
         status: 'ACTIVA',
-        total, cost, profit,
-        utility: Math.round(profit * 0.2),
-        fuel: Math.round(profit * 0.2),
-        net: Math.round(profit * 0.6),
+        ...acc,
         note: cart.map(c => `${c.qty}x ${c.name}`).join(' | ')
       };
       state.sales.unshift(sale);
@@ -488,18 +526,29 @@
     }
 
     function exportCSV() {
-      const header = ['ID','Fecha','Estado','Metodo','Total','Costo','Ganancia','Nota'];
-      const rows = (state.sales || []).map(s => [s.id, s.date, s.status, s.method, s.total, s.cost, (Number(s.total)||0)-(Number(s.cost)||0), s.note || '']);
+      const header = ['ID','Fecha','Estado','Metodo','Total','Costo','VentaNeta','IVA19','MargenSinIVA','Luz20','Petroleo20','Libre60','Nota'];
+      const rows = (state.sales || []).map(s => {
+        const acc = computeSaleAccounting(s.total, s.cost);
+        return [s.id, s.date, s.status, s.method, acc.total, acc.cost, acc.netSales, acc.iva, acc.profit, acc.utility, acc.fuel, acc.net, s.note || ''];
+      });
       const csv = [header, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-      a.download = 'ventas_oropel_firebase.csv';
+      a.download = 'ventas_oropel_contable.csv';
       a.click();
     }
 
     function matchesMonth(dateStr, filter) {
       if (filter === 'ALL') return true;
-      return String(dateStr || '').includes('12-2026') && filter === '12-2026' || String(dateStr || '').includes('11-2026') && filter === '11-2026';
+      return String(dateStr || '').includes(filter);
+    }
+
+    function todayPrefixEsCL() {
+      const now = new Date();
+      const dd = String(now.getDate()).padStart(2, '0');
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const yyyy = now.getFullYear();
+      return `${dd}-${mm}-${yyyy}`;
     }
 
     function renderFamilies() {
@@ -541,23 +590,27 @@
       const mFilter = document.getElementById('month-filter').value;
       const filteredSales = (state.sales || []).filter(s => matchesMonth(s.date, mFilter));
       const active = filteredSales.filter(s => s.status !== 'ANULADA');
-      const todaySales = active.filter(s => String(s.date || '').startsWith('20-12-2026'));
+      const todayPrefix = todayPrefixEsCL();
+      const todaySales = active.filter(s => String(s.date || '').startsWith(todayPrefix));
 
       const totalSales = active.reduce((a, b) => a + (Number(b.total) || 0), 0);
       const totalCost = active.reduce((a, b) => a + (Number(b.cost) || 0), 0);
-      const profit = totalSales - totalCost;
       const todayTotal = todaySales.reduce((a, b) => a + (Number(b.total) || 0), 0);
+
+      const netSales = Math.round(totalSales / (1 + IVA_RATE));
+      const ivaAmt = totalSales - netSales;
+      const accountingMargin = netSales - totalCost;
+      const rawDiff = totalSales - totalCost;
+
+      const utilAmt = Math.round(accountingMargin * 0.20);
+      const fuelAmt = Math.round(accountingMargin * 0.20);
+      const netAmt = accountingMargin - utilAmt - fuelAmt;
 
       const movIn = (state.movements || []).filter(m => m.type === 'IN').reduce((a, b) => a + (Number(b.amount) || 0), 0);
       const movOut = (state.movements || []).filter(m => m.type === 'OUT').reduce((a, b) => a + (Number(b.amount) || 0), 0);
       const opening = Number(state.shift?.openingCash ?? state.config?.openingCash ?? 6000);
       const expected = opening + totalSales + movIn - movOut;
 
-      const netSales = totalSales / 1.19;
-      const ivaAmt = totalSales - netSales;
-      const utilAmt = profit * 0.2;
-      const fuelAmt = profit * 0.2;
-      const netAmt = profit * 0.6;
       const metaUtil = Number(state.config?.metaLuz || 30000);
       const metaFuel = Number(state.config?.metaPetroleo || 40000);
 
@@ -569,11 +622,12 @@
       document.getElementById('kpi-tickets').textContent = `${active.length} tickets activos`;
       document.getElementById('kpi-cost').textContent = clp(totalCost);
 
-      document.getElementById('dist-gross').textContent = clp(profit);
-      document.getElementById('dist-util').textContent = clp(utilAmt);
-      document.getElementById('dist-fuel').textContent = clp(fuelAmt);
       document.getElementById('dist-iva').textContent = clp(ivaAmt);
       document.getElementById('dist-net-sales').textContent = `Venta neta: ${clp(netSales)}`;
+      document.getElementById('dist-gross').textContent = clp(accountingMargin);
+      document.getElementById('dist-gross-raw').textContent = `Bruta − Costo: ${clp(rawDiff)}`;
+      document.getElementById('dist-util').textContent = clp(utilAmt);
+      document.getElementById('dist-fuel').textContent = clp(fuelAmt);
       document.getElementById('dist-net').textContent = clp(netAmt);
 
       const pctU = Math.min(100, Math.round((utilAmt / metaUtil) * 100));
@@ -592,19 +646,23 @@
         </tr>
       `).join('');
 
-      document.getElementById('sales-tbody').innerHTML = filteredSales.map(s => `
-        <tr class="${s.status === 'ANULADA' ? 'opacity-50 line-through' : ''}">
-          <td class="py-1.5 font-mono text-xs">${s.id}</td>
-          <td class="text-xs">${s.date}</td>
-          <td><span class="text-xs ${s.status === 'ANULADA' ? 'text-rose-400' : 'text-emerald-400'}">${s.status}</span></td>
-          <td class="text-xs">${s.note || ''}</td>
-          <td class="text-right font-semibold">${clp(s.total)}</td>
-          <td class="text-right space-x-1">
-            <button onclick="printSaleTicket(state.sales.find(x=>String(x.id)==='${s.id}'))" class="text-xs px-2 py-0.5 rounded bg-indigo-900 hover:bg-indigo-800">Ticket</button>
-            <button onclick="toggleVoid('${s.id}')" class="text-xs px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700">${s.status === 'ANULADA' ? 'Activar' : 'Anular'}</button>
-          </td>
-        </tr>
-      `).join('');
+      document.getElementById('sales-tbody').innerHTML = filteredSales.map(s => {
+        const acc = computeSaleAccounting(s.total, s.cost);
+        return `
+          <tr class="${s.status === 'ANULADA' ? 'opacity-50 line-through' : ''}">
+            <td class="py-1.5 font-mono text-xs">${s.id}</td>
+            <td class="text-xs">${s.date}</td>
+            <td><span class="text-xs ${s.status === 'ANULADA' ? 'text-rose-400' : 'text-emerald-400'}">${s.status}</span></td>
+            <td class="text-xs">${s.note || ''}</td>
+            <td class="text-right text-amber-300">${clp(acc.iva)}</td>
+            <td class="text-right font-semibold">${clp(acc.total)}</td>
+            <td class="text-right space-x-1">
+              <button onclick="printSaleTicket(state.sales.find(x=>String(x.id)==='${s.id}'))" class="text-xs px-2 py-0.5 rounded bg-indigo-900 hover:bg-indigo-800">Ticket</button>
+              <button onclick="toggleVoid('${s.id}')" class="text-xs px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700">${s.status === 'ANULADA' ? 'Activar' : 'Anular'}</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
     }
 
     loadLocal();
