@@ -70,7 +70,7 @@
         <h2 class="font-semibold text-sm">Distribución de Ganancia</h2>
         <span class="text-xs px-2.5 py-1 rounded bg-slate-800 text-slate-200 font-mono">60% / 20% / 20%</span>
       </div>
-      <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <div class="bg-slate-950 border border-slate-800 rounded-xl p-4">
           <div class="text-xs text-slate-400">GANANCIA BRUTA</div>
           <div id="dist-gross" class="text-2xl font-bold mt-1">$0</div>
@@ -91,6 +91,11 @@
             <div id="bar-fuel" class="bg-purple-500 h-1.5" style="width:0%"></div>
           </div>
           <div id="meta-fuel-txt" class="text-xs text-slate-500 mt-1">0% de $40.000</div>
+        </div>
+                <div class="bg-amber-950/30 border border-amber-700/50 rounded-xl p-4">
+          <div class="text-xs text-amber-400">IVA DÉBITO (19% INCL.)</div>
+          <div id="dist-iva" class="text-2xl font-bold text-amber-300 mt-1">$0</div>
+          <div id="dist-net-sales" class="text-xs text-amber-200/70 mt-1">Venta neta: $0</div>
         </div>
         <div class="bg-emerald-950/30 border border-emerald-700/50 rounded-xl p-4">
           <div class="text-xs text-emerald-400">NETA ANTES DE IMPUESTO (60%)</div>
@@ -365,6 +370,9 @@
         <hr/>
         <div>${(sale.note || 'Venta POS').replace(/\|/g, '<br/>')}</div>
         <hr/>
+        <div style="display:flex;justify-content:space-between;font-size:10px;">
+          <span>IVA (19% incl.)</span><span>${clp(sale.total - (sale.total / 1.19))}</span>
+        </div>
         <div style="display:flex;justify-content:space-between;font-weight:bold;">
           <span>TOTAL</span><span>${clp(sale.total)}</span>
         </div>
@@ -545,6 +553,8 @@
       const opening = Number(state.shift?.openingCash ?? state.config?.openingCash ?? 6000);
       const expected = opening + totalSales + movIn - movOut;
 
+      const netSales = totalSales / 1.19;
+      const ivaAmt = totalSales - netSales;
       const utilAmt = profit * 0.2;
       const fuelAmt = profit * 0.2;
       const netAmt = profit * 0.6;
@@ -562,6 +572,8 @@
       document.getElementById('dist-gross').textContent = clp(profit);
       document.getElementById('dist-util').textContent = clp(utilAmt);
       document.getElementById('dist-fuel').textContent = clp(fuelAmt);
+      document.getElementById('dist-iva').textContent = clp(ivaAmt);
+      document.getElementById('dist-net-sales').textContent = `Venta neta: ${clp(netSales)}`;
       document.getElementById('dist-net').textContent = clp(netAmt);
 
       const pctU = Math.min(100, Math.round((utilAmt / metaUtil) * 100));
