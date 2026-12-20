@@ -187,6 +187,7 @@
               <th class="text-right">Neta</th>
               <th class="text-right">IVA Déb.</th>
               <th class="text-right">Total</th>
+              <th class="text-right">Pagó / Vuelto</th>
               <th class="text-right">Acción</th>
             </tr>
           </thead>
@@ -408,6 +409,8 @@
     function buildEscPos58mm(sale) {
       const enc = new TextEncoder();
       const acc = computeSaleAccounting(sale.total, sale.cost);
+      const paid = Number(sale.paidAmount) || acc.total;
+      const change = Number(sale.changeAmount) || Math.max(0, paid - acc.total);
       const lines = [
         '\x1b\x40',
         '\x1b\x61\x01',
@@ -421,6 +424,8 @@
         'Neto: ' + clp(acc.netSales) + '\n',
         'IVA 19%: ' + clp(acc.iva) + '\n',
         'TOTAL: ' + clp(acc.total) + '\n',
+        'PAGO CON: ' + clp(paid) + '\n',
+        'VUELTO: ' + clp(change) + '\n',
         'Gracias por su compra!\n\n\n'
       ].join('');
       return enc.encode(lines);
@@ -429,6 +434,8 @@
     async function printSaleTicket(sale) {
       if (!sale) return;
       const acc = computeSaleAccounting(sale.total, sale.cost);
+      const paid = Number(sale.paidAmount) || acc.total;
+      const change = Number(sale.changeAmount) || Math.max(0, paid - acc.total);
       if (btCharacteristic) {
         try {
           const data = buildEscPos58mm(sale);
@@ -459,6 +466,12 @@
         </div>
         <div style="display:flex;justify-content:space-between;font-weight:bold;">
           <span>TOTAL</span><span>${clp(acc.total)}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;margin-top:2px;">
+          <span>Paga con</span><span>${clp(paid)}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-weight:bold;">
+          <span>VUELTO</span><span>${clp(change)}</span>
         </div>
       `;
       area.classList.remove('hidden');
@@ -498,10 +511,70 @@
       document.getElementById('cart-total').textContent = clp(total);
     }
 
+    function setPayAmount(val, total) {
+      const inp = document.getElementById('pay-amount');
+      if (!inp) return;
+      inp.value = val;
+      updateChangePreview(total);
+    }
+
+    function updateChangePreview(total) {
+      const paid = Number(document.getElementById('pay-amount')?.value) || 0;
+      const diff = paid - total;
+      const box = document.getElementById('change-preview');
+      if (!box) return;
+      if (diff >= 0) {
+        box.className = 'p-3 rounded-lg bg-emerald-950/50 border border-emerald-700/60 text-center';
+        box.innerHTML = `<div class="text-xs text-emerald-300">VUELTO A ENTREGAR</div><div class="text-2xl font-bold text-emerald-400 mt-0.5">${clp(diff)}</div>`;
+      } else {
+        box.className = 'p-3 rounded-lg bg-rose-950/50 border border-rose-700/60 text-center';
+        box.innerHTML = `<div class="text-xs text-rose-300">FALTA DINERO</div><div class="text-2xl font-bold text-rose-400 mt-0.5">${clp(Math.abs(diff))}</div>`;
+      }
+    }
+
     async function cobrarTicket() {
       if (!cart.length) return;
       const total = cart.reduce((s, c) => s + c.price * c.qty, 0);
       const cost = cart.reduce((s, c) => s + (c.cost || 0) * c.qty, 0);
+      const quickBills = [total, 1000, 2000, 5000, 10000, 20000]
+        .filter((v, i, arr) => v >= total && arr.indexOf(v) === i)
+        .slice(0, 5);
+
+      const { value: paidAmount, isConfirmed } = await Swal.fire({
+        title: `Cobrar ${clp(total)}`,
+        background: '#0f172a',
+        color: '#f8fafc',
+        html: `
+          <div class="space-y-3 text-left text-sm">
+            <div class="flex flex-wrap gap-1.5 justify-center">
+              ${quickBills.map(b => `<button type="button" onclick="setPayAmount(${b}, ${total})" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold border border-slate-700">${b === total ? 'Exacto ' + clp(b) : clp(b)}</button>`).join('')}
+            </div>
+            <div>
+              <label class="text-xs text-slate-400 block mb-1">¿Con cuánto paga el cliente?</label>
+              <input id="pay-amount" type="number" inputmode="numeric" value="${total}" oninput="updateChangePreview(${total})" class="swal2-input m-0 w-full text-center text-lg font-bold" />
+            </div>
+            <div id="change-preview" class="p-3 rounded-lg bg-emerald-950/50 border border-emerald-700/60 text-center">
+              <div class="text-xs text-emerald-300">VUELTO A ENTREGAR</div>
+              <div class="text-2xl font-bold text-emerald-400 mt-0.5">$0</div>
+            </div>
+          </div>
+        `,
+        showCancelButton: true,
+        confirmButtonText: 'Confirmar Cobro',
+        cancelButtonText: 'Cancelar',
+        confirmButtonColor: '#10b981',
+        preConfirm: () => {
+          const val = Number(document.getElementById('pay-amount').value) || 0;
+          if (val < total) {
+            Swal.showValidationMessage(`El monto pagado debe ser al menos ${clp(total)}`);
+            return false;
+          }
+          return val;
+        }
+      });
+
+      if (!isConfirmed) return;
+      const changeAmount = paidAmount - total;
       const acc = computeSaleAccounting(total, cost);
       const sale = {
         id: Math.floor(100000 + Math.random() * 900000),
@@ -509,6 +582,8 @@
         cashier: 'Caja 1',
         method: 'Efectivo',
         status: 'ACTIVA',
+        paidAmount,
+        changeAmount,
         ...acc,
         note: cart.map(c => `${c.qty}x ${c.name}`).join(' | ')
       };
@@ -519,7 +594,23 @@
       });
       cart = [];
       renderAll();
-      await pushState(true);
+      await pushState(false);
+
+      Swal.fire({
+        icon: 'success',
+        title: 'Cobro registrado',
+        background: '#0f172a',
+        color: '#f8fafc',
+        html: `
+          <div class="text-sm space-y-1">
+            <div>Total: <b>${clp(total)}</b></div>
+            <div>Pagó con: <b>${clp(paidAmount)}</b></div>
+            <div class="text-lg text-emerald-400 pt-1">Vuelto: <b>${clp(changeAmount)}</b></div>
+          </div>
+        `,
+        confirmButtonText: 'Listo'
+      });
+
       if (document.getElementById('auto-print-bt').checked) await printSaleTicket(sale);
     }
 
@@ -572,10 +663,12 @@
     }
 
     function exportCSV() {
-      const header = ['ID','Fecha','Estado','Metodo','TotalBruto','VentaNeta','IVADebito','CostoBruto','CostoNeto','IVACredito','IVAPagar','MargenNeto','Luz20','Petroleo20','Libre60','Nota'];
+      const header = ['ID','Fecha','Estado','Metodo','TotalBruto','PagoCon','Vuelto','VentaNeta','IVADebito','CostoBruto','CostoNeto','IVACredito','IVAPagar','MargenNeto','Luz20','Petroleo20','Libre60','Nota'];
       const rows = (state.sales || []).map(s => {
         const acc = computeSaleAccounting(s.total, s.cost);
-        return [s.id, s.date, s.status, s.method, acc.total, acc.netSales, acc.iva, acc.cost, acc.netCost, acc.ivaCredit, acc.ivaPayable, acc.profit, acc.utility, acc.fuel, acc.net, s.note || ''];
+        const paid = Number(s.paidAmount) || acc.total;
+        const change = Number(s.changeAmount) || Math.max(0, paid - acc.total);
+        return [s.id, s.date, s.status, s.method, acc.total, paid, change, acc.netSales, acc.iva, acc.cost, acc.netCost, acc.ivaCredit, acc.ivaPayable, acc.profit, acc.utility, acc.fuel, acc.net, s.note || ''];
       });
       const csv = [header, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n');
       const a = document.createElement('a');
@@ -701,6 +794,8 @@
 
       document.getElementById('sales-tbody').innerHTML = filteredSales.map(s => {
         const acc = computeSaleAccounting(s.total, s.cost);
+        const paid = Number(s.paidAmount) || acc.total;
+        const change = Number(s.changeAmount) || Math.max(0, paid - acc.total);
         return `
           <tr class="${s.status === 'ANULADA' ? 'opacity-50 line-through' : ''}">
             <td class="py-1.5 font-mono text-xs">${s.id}</td>
@@ -710,6 +805,7 @@
             <td class="text-right text-sky-300">${clp(acc.netSales)}</td>
             <td class="text-right text-amber-300">${clp(acc.iva)}</td>
             <td class="text-right font-semibold">${clp(acc.total)}</td>
+            <td class="text-right text-xs text-slate-300">${clp(paid)} / <span class="text-emerald-400 font-semibold">${clp(change)}</span></td>
             <td class="text-right space-x-1">
               <button onclick="printSaleTicket(state.sales.find(x=>String(x.id)==='${s.id}'))" class="text-xs px-2 py-0.5 rounded bg-indigo-900 hover:bg-indigo-800">Ticket</button>
               <button onclick="toggleVoid('${s.id}')" class="text-xs px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700">${s.status === 'ANULADA' ? 'Activar' : 'Anular'}</button>
