@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OROPEL POS — Firebase Auto-Sync</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <header class="border-b border-slate-800 bg-slate-900/95 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-lg font-bold text-amber-400">Panel Financiero — OROPEL</h1>
+        <p id="fb-status" class="text-xs text-slate-400">Conectando a Firebase RTDB...</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="seedFirebaseNow()" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm">Cargar Seed Inicial</button>
+        <button onclick="pushState()" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm">Guardar en Firebase</button>
+        <button onclick="pullState(true)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm">Recargar</button>
+        <button onclick="exportCSV()" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-sm">Exportar CSV</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+    <!-- KPIs -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div class="text-xs text-slate-400">CAJA INGRESADA (FONDO)</div>
+        <div id="kpi-opening" class="text-2xl font-bold text-amber-400 mt-1">$6.000</div>
+        <div id="kpi-expected" class="text-xs text-slate-400 mt-1">Esperado en cajón: $0</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div class="text-xs text-slate-400">VENTAS ACUMULADAS</div>
+        <div id="kpi-sales" class="text-2xl font-bold text-emerald-400 mt-1">$0</div>
+        <div id="kpi-tickets" class="text-xs text-slate-400 mt-1">0 tickets activos</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div class="text-xs text-slate-400">COSTO DE VENTA ACUM.</div>
+        <div id="kpi-cost" class="text-2xl font-bold text-slate-200 mt-1">$0</div>
+        <div class="text-xs text-slate-400 mt-1">Reposición de mercadería</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div class="text-xs text-slate-400">GANANCIA BRUTA (60/20/20)</div>
+        <div id="kpi-profit" class="text-2xl font-bold text-sky-400 mt-1">$0</div>
+        <div id="kpi-split" class="text-xs text-slate-400 mt-1">Luz $0 · Petr $0 · Libre $0</div>
+      </div>
+    </section>
+
+    <!-- POS + Ticket -->
+    <section class="grid lg:grid-cols-3 gap-6">
+      <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div id="family-tabs" class="flex flex-wrap gap-1.5"></div>
+          <input id="prod-search" oninput="renderProducts()" placeholder="Buscar producto..." class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" />
+        </div>
+        <div id="products-grid" class="grid sm:grid-cols-2 md:grid-cols-3 gap-2.5"></div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="font-semibold">Ticket Actual</h2>
+          <button onclick="cart=[];renderCart()" class="text-xs text-rose-400 hover:underline">Vaciar</button>
+        </div>
+        <div id="cart-items" class="space-y-2 max-h-64 overflow-y-auto text-sm"></div>
+        <div class="border-t border-slate-800 pt-3 flex justify-between font-bold text-lg">
+          <span>Total a pagar</span>
+          <span id="cart-total" class="text-emerald-400">$0</span>
+        </div>
+        <button onclick="cobrarTicket()" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-bold">Cobrar Venta</button>
+      </div>
+    </section>
+
+    <!-- Movimientos -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="font-semibold">Ingreso / Retiro Manual de Efectivo</h2>
+        <div class="flex flex-wrap gap-2">
+          <select id="mv-type" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm">
+            <option value="IN">Ingreso (IN)</option>
+            <option value="OUT">Retiro (OUT)</option>
+          </select>
+          <input id="mv-amount" type="number" placeholder="Monto ($)" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm w-28" />
+          <input id="mv-note" placeholder="Motivo" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm" />
+          <button onclick="addMovement()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold">Registrar</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="text-slate-400 border-b border-slate-800">
+            <tr><th class="py-2">Hora</th><th>Tipo</th><th>Motivo</th><th class="text-right">Monto</th></tr>
+          </thead>
+          <tbody id="mv-tbody" class="divide-y divide-slate-800/60"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Ventas -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+      <h2 class="font-semibold">Historial de Ventas</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="text-slate-400 border-b border-slate-800">
+            <tr><th class="py-2">ID</th><th>Fecha</th><th>Estado</th><th>Nota</th><th class="text-right">Total</th><th class="text-right">Acción</th></tr>
+          </thead>
+          <tbody id="sales-tbody" class="divide-y divide-slate-800/60"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const FIREBASE_DB_URL = 'https://oropel-46dc5-default-rtdb.firebaseio.com';
+    const FIREBASE_ROOT = 'oropel_pos';
+    const LOCAL_KEY = 'oropel_pos_auto_v1';
+
+    const SEED_DATA = {"meta": {"brand": "OROPEL", "currency": "CLP", "source": "ventas_oropel.csv + capturas"}, "config": {"pctFree": 60, "pctUtil": 20, "pctFuel": 20, "openingCash": 6000}, "families": [{"id": "fam_individuales", "name": "Individuales", "icon": "🍦"}, {"id": "fam_barquillo", "name": "Barquillo", "icon": "🍨"}, {"id": "fam_bebidas", "name": "Bebidas", "icon": "🥤"}, {"id": "fam_panaderia", "name": "Panaderia", "icon": "🥖"}, {"id": "fam_ofertas", "name": "Ofertas", "icon": "🏷️"}, {"id": "fam_topings", "name": "Topings", "icon": "🍫"}, {"id": "fam_cafeteria", "name": "Cafeteria", "icon": "☕"}], "products": [{"id": "p1", "key": "1", "name": "Palito Piña", "familyId": "fam_individuales", "price": 300, "cost": 150, "stock": 119}, {"id": "p2", "key": "2", "name": "Chocolito", "familyId": "fam_individuales", "price": 500, "cost": 240, "stock": 27}, {"id": "p3", "key": "3", "name": "Paletas de Crema", "familyId": "fam_individuales", "price": 450, "cost": 240, "stock": 37}, {"id": "p4", "key": "Q", "name": "Cassatin Milano", "familyId": "fam_individuales", "price": 700, "cost": 420, "stock": 21}, {"id": "p5", "key": "W", "name": "Cassata Piña 1 Lt.", "familyId": "fam_individuales", "price": 2150, "cost": 1150, "stock": 4}, {"id": "p6", "key": "E", "name": "Cassata Milano 1 Lt.", "familyId": "fam_individuales", "price": 2300, "cost": 1300, "stock": 7}, {"id": "p7", "key": "A", "name": "Cassata Pasas al Ron 1 Lt.", "familyId": "fam_individuales", "price": 2500, "cost": 1450, "stock": 2}, {"id": "p8", "key": "S", "name": "Barquillo Simple", "familyId": "fam_barquillo", "price": 1200, "cost": 235, "stock": 295}, {"id": "p9", "key": "D", "name": "Barquillo Doble", "familyId": "fam_barquillo", "price": 1600, "cost": 363, "stock": 132}, {"id": "p10", "key": "Z", "name": "Bebida Serrano 2 Lt.", "familyId": "fam_bebidas", "price": 1200, "cost": 600, "stock": 24}, {"id": "p11", "key": "X", "name": "Score 500ml", "familyId": "fam_bebidas", "price": 1500, "cost": 850, "stock": 22}, {"id": "p12", "key": "C", "name": "Rockstar Energy 500ml", "familyId": "fam_bebidas", "price": 1500, "cost": 980, "stock": 11}, {"id": "p13", "key": "", "name": "Pan Amasado", "familyId": "fam_panaderia", "price": 250, "cost": 90, "stock": 347}, {"id": "p14", "key": "", "name": "Energeticas", "familyId": "fam_ofertas", "price": 1000, "cost": 900, "stock": 8}, {"id": "p15", "key": "", "name": "Helados", "familyId": "fam_ofertas", "price": 1000, "cost": 200, "stock": 98}, {"id": "p16", "key": "", "name": "Pan de Completo", "familyId": "fam_panaderia", "price": 250, "cost": 98, "stock": 400}, {"id": "p17", "key": "", "name": "Crema", "familyId": "fam_topings", "price": 400, "cost": 250, "stock": 16}, {"id": "p18", "key": "", "name": "Salsa Chocolate", "familyId": "fam_topings", "price": 300, "cost": 200, "stock": 15}, {"id": "p19", "key": "", "name": "Bebida Individual", "familyId": "fam_bebidas", "price": 700, "cost": 300, "stock": 0}, {"id": "p20", "key": "", "name": "Pan", "familyId": "fam_ofertas", "price": 200, "cost": 90, "stock": 90}, {"id": "p21", "key": "", "name": "Cafe Helado", "familyId": "fam_cafeteria", "price": 3500, "cost": 1000, "stock": 10}], "sales": [{"id": 409572, "date": "20-12-2026, 1:50:09 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1000, "cost": 900, "profit": 100, "utility": 20, "fuel": 20, "net": 60, "note": ""}, {"id": 840478, "date": "20-12-2026, 1:40:40 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1000, "cost": 360, "profit": 640, "utility": 128, "fuel": 128, "net": 384, "note": ""}, {"id": 826715, "date": "20-12-2026, 1:40:26 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 300, "cost": 150, "profit": 150, "utility": 30, "fuel": 30, "net": 90, "note": ""}, {"id": 816785, "date": "20-12-2026, 1:40:16 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 3200, "cost": 726, "profit": 2474, "utility": 495, "fuel": 495, "net": 1484, "note": ""}, {"id": 740505, "date": "20-12-2026, 1:05:40 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 500, "cost": 240, "profit": 260, "utility": 52, "fuel": 52, "net": 156, "note": ""}, {"id": 564554, "date": "20-12-2026, 1:02:44 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1900, "cost": 1080, "profit": 820, "utility": 164, "fuel": 164, "net": 492, "note": ""}, {"id": 274468, "date": "20-12-2026, 12:57:54 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ANULADA", "total": 450, "cost": 240, "profit": 210, "utility": 42, "fuel": 42, "net": 126, "note": "Error de cobro"}, {"id": 788162, "date": "20-12-2026, 12:33:08 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1000, "cost": 480, "profit": 520, "utility": 104, "fuel": 104, "net": 312, "note": ""}, {"id": 638916, "date": "20-12-2026, 12:30:38 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 2600, "cost": 843, "profit": 1757, "utility": 351, "fuel": 351, "net": 1054, "note": ""}, {"id": 647146, "date": "20-12-2026, 11:57:27 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 3000, "cost": 1440, "profit": 1560, "utility": 312, "fuel": 312, "net": 936, "note": ""}, {"id": 463353, "date": "20-12-2026, 11:54:23 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 950, "cost": 480, "profit": 470, "utility": 94, "fuel": 94, "net": 282, "note": ""}, {"id": 411331, "date": "20-12-2026, 11:53:31 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 5000, "cost": 2720, "profit": 2280, "utility": 456, "fuel": 456, "net": 1368, "note": ""}, {"id": 29344, "date": "20-12-2026, 11:47:09 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 4800, "cost": 1089, "profit": 3711, "utility": 742, "fuel": 742, "net": 2227, "note": ""}, {"id": 103162, "date": "20-12-2026, 11:31:43 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 3600, "cost": 705, "profit": 2895, "utility": 579, "fuel": 579, "net": 1737, "note": ""}, {"id": 197005, "date": "20-12-2026, 11:16:37 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1600, "cost": 363, "profit": 1237, "utility": 247, "fuel": 247, "net": 742, "note": ""}, {"id": 259738, "date": "20-12-2026, 11:00:59 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ANULADA", "total": 1200, "cost": 235, "profit": 965, "utility": 193, "fuel": 193, "net": 579, "note": "Error de cobro"}, {"id": 684669, "date": "20-12-2026, 10:51:24 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 3200, "cost": 726, "profit": 2474, "utility": 495, "fuel": 495, "net": 1484, "note": ""}, {"id": 171508, "date": "20-12-2026, 10:42:51 a. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1500, "cost": 850, "profit": 650, "utility": 130, "fuel": 130, "net": 390, "note": ""}, {"id": 93692, "date": "19-12-2026, 6:51:33 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1600, "cost": 363, "profit": 1237, "utility": 247, "fuel": 247, "net": 742, "note": ""}, {"id": 569876, "date": "19-12-2026, 6:42:49 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 2000, "cost": 900, "profit": 1100, "utility": 220, "fuel": 220, "net": 660, "note": ""}, {"id": 274982, "date": "19-12-2026, 6:37:54 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1000, "cost": 360, "profit": 640, "utility": 128, "fuel": 128, "net": 384, "note": ""}, {"id": 952844, "date": "19-12-2026, 6:32:32 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1000, "cost": 360, "profit": 640, "utility": 128, "fuel": 128, "net": 384, "note": ""}, {"id": 984937, "date": "19-12-2026, 6:16:24 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 2800, "cost": 598, "profit": 2202, "utility": 440, "fuel": 440, "net": 1321, "note": ""}, {"id": 413024, "date": "19-12-2026, 6:06:53 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 4700, "cost": 1706, "profit": 2994, "utility": 599, "fuel": 599, "net": 1796, "note": ""}, {"id": 249598, "date": "19-12-2026, 5:47:29 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 3200, "cost": 726, "profit": 2474, "utility": 495, "fuel": 495, "net": 1484, "note": ""}, {"id": 716579, "date": "19-12-2026, 5:38:36 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1600, "cost": 363, "profit": 1237, "utility": 247, "fuel": 247, "net": 742, "note": ""}, {"id": 975823, "date": "19-12-2026, 5:26:15 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1600, "cost": 363, "profit": 1237, "utility": 247, "fuel": 247, "net": 742, "note": ""}, {"id": 356914, "date": "19-12-2026, 4:25:56 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1600, "cost": 363, "profit": 1237, "utility": 247, "fuel": 247, "net": 742, "note": ""}, {"id": 880785, "date": "19-12-2026, 5:08:00 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 700, "cost": 300, "profit": 400, "utility": 80, "fuel": 80, "net": 240, "note": ""}, {"id": 868857, "date": "19-12-2026, 4:51:08 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 1400, "cost": 600, "profit": 800, "utility": 160, "fuel": 160, "net": 480, "note": ""}, {"id": 899479, "date": "19-12-2026, 2:04:59 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 900, "cost": 480, "profit": 420, "utility": 84, "fuel": 84, "net": 252, "note": ""}, {"id": 591654, "date": "19-12-2026, 1:09:51 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 6000, "cost": 2160, "profit": 3840, "utility": 768, "fuel": 768, "net": 2304, "note": ""}, {"id": 937382, "date": "18-12-2026, 11:22:17 p. m.", "cashier": "Caja 1", "method": "Efectivo", "status": "ACTIVA", "total": 12700, "cost": 5365, "profit": 7335, "utility": 1467, "fuel": 1467, "net": 4401, "note": ""}], "movements": [{"id": "mv_1", "time": "11:56:58 a. m.", "cashier": "Caja 1", "type": "IN", "note": "Ventas Anteriores", "amount": 6000}, {"id": "mv_2", "time": "12:04:41 p. m.", "cashier": "Caja 1", "type": "OUT", "note": "Anula Ingreso anterior", "amount": 6000}, {"id": "mv_3", "time": "6:09:36 p. m.", "cashier": "Caja 1", "type": "OUT", "note": "Retiro ventas 18-12", "amount": 12700}, {"id": "mv_4", "time": "6:53:24 p. m.", "cashier": "Caja 1", "type": "IN", "note": "Anula Retiro", "amount": 12700}, {"id": "mv_5", "time": "10:07:32 a. m.", "cashier": "Caja 1", "type": "OUT", "note": "Retiro caja", "amount": 42800}], "shift": {"open": true, "cashier": "Caja 1", "openingCash": 6000}};
+
+    let state = structuredClone(SEED_DATA);
+    let selectedFamily = 'ALL';
+    let cart = [];
+
+    const clp = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL');
+    const endpoint = () => `${FIREBASE_DB_URL.replace(/\/+$/, '')}/${FIREBASE_ROOT}.json`;
+
+    function saveLocal() {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(state));
+    }
+
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem(LOCAL_KEY);
+        if (raw) state = { ...structuredClone(SEED_DATA), ...JSON.parse(raw) };
+      } catch (e) {}
+    }
+
+    async function pushState(showToast = false) {
+      saveLocal();
+      try {
+        const res = await fetch(endpoint(), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...state, updatedAt: new Date().toISOString() })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        document.getElementById('fb-status').textContent = 'Firebase sincronizado · ' + new Date().toLocaleTimeString('es-CL');
+        if (showToast) Swal.fire({ icon: 'success', title: 'Guardado en Firebase', timer: 1200, showConfirmButton: false });
+      } catch (err) {
+        document.getElementById('fb-status').textContent = 'Error Firebase (modo local) · ' + err.message;
+        if (showToast) Swal.fire({ icon: 'error', title: 'Error al guardar', text: err.message });
+      }
+    }
+
+    async function seedFirebaseNow() {
+      state = structuredClone(SEED_DATA);
+      await pushState(true);
+      renderAll();
+    }
+
+    async function pullState(showToast = false) {
+      try {
+        const res = await fetch(endpoint());
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (data && typeof data === 'object' && Array.isArray(data.products)) {
+          state = { ...structuredClone(SEED_DATA), ...data };
+          saveLocal();
+          renderAll();
+          document.getElementById('fb-status').textContent = 'Firebase conectado · ' + new Date().toLocaleTimeString('es-CL');
+          if (showToast) Swal.fire({ icon: 'success', title: 'Datos recargados', timer: 1000, showConfirmButton: false });
+        } else {
+          // DB vacía (null): sembrar automáticamente una vez
+          await pushState(false);
+          if (showToast) Swal.fire({ icon: 'info', title: 'Base vacía: seed cargado', timer: 1400, showConfirmButton: false });
+        }
+      } catch (err) {
+        document.getElementById('fb-status').textContent = 'Sin conexión Firebase (usando local)';
+      }
+    }
+
+    function exportCSV() {
+      const header = ['ID','Fecha','Estado','Metodo','Total','Costo','Ganancia','Nota'];
+      const rows = (state.sales || []).map(s => [s.id, s.date, s.status, s.method, s.total, s.cost, (Number(s.total)||0)-(Number(s.cost)||0), s.note || '']);
+      const csv = [header, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      a.download = 'ventas_oropel_firebase.csv';
+      a.click();
+    }
+
+    function addToCart(id) {
+      const p = (state.products || []).find(x => String(x.id) === String(id));
+      if (!p) return;
+      const ex = cart.find(c => String(c.id) === String(id));
+      if (ex) ex.qty += 1;
+      else cart.push({ id: p.id, name: p.name, price: p.price, cost: p.cost, qty: 1 });
+      renderCart();
+    }
+
+    function renderCart() {
+      const el = document.getElementById('cart-items');
+      el.innerHTML = cart.map((c, i) => `
+        <div class="flex justify-between items-center bg-slate-950 px-3 py-2 rounded-lg">
+          <span>${c.qty}x ${c.name}</span>
+          <div class="flex items-center gap-2">
+            <span>${clp(c.price * c.qty)}</span>
+            <button onclick="cart.splice(${i},1);renderCart()" class="text-rose-400">✕</button>
+          </div>
+        </div>
+      `).join('') || '<p class="text-slate-500">Ticket vacío</p>';
+      document.getElementById('cart-total').textContent = clp(cart.reduce((s, c) => s + c.price * c.qty, 0));
+    }
+
+    async function cobrarTicket() {
+      if (!cart.length) return;
+      const total = cart.reduce((s, c) => s + c.price * c.qty, 0);
+      const cost = cart.reduce((s, c) => s + (c.cost || 0) * c.qty, 0);
+      const profit = total - cost;
+      state.sales.unshift({
+        id: Math.floor(100000 + Math.random() * 900000),
+        date: new Date().toLocaleString('es-CL'),
+        cashier: 'Caja 1',
+        method: 'Efectivo',
+        status: 'ACTIVA',
+        total,
+        cost,
+        profit,
+        utility: Math.round(profit * 0.2),
+        fuel: Math.round(profit * 0.2),
+        net: Math.round(profit * 0.6),
+        note: cart.map(c => `${c.qty}x ${c.name}`).join(' | ')
+      });
+      cart.forEach(c => {
+        const p = state.products.find(x => String(x.id) === String(c.id));
+        if (p) p.stock = Math.max(0, (Number(p.stock) || 0) - c.qty);
+      });
+      cart = [];
+      renderAll();
+      await pushState(true);
+    }
+
+    async function toggleVoid(id) {
+      const s = (state.sales || []).find(x => String(x.id) === String(id));
+      if (!s) return;
+      s.status = s.status === 'ANULADA' ? 'ACTIVA' : 'ANULADA';
+      renderAll();
+      await pushState(false);
+    }
+
+    async function addMovement() {
+      const type = document.getElementById('mv-type').value;
+      const amount = Number(document.getElementById('mv-amount').value) || 0;
+      const note = document.getElementById('mv-note').value.trim() || (type === 'IN' ? 'Ingreso' : 'Retiro');
+      if (amount <= 0) return;
+      state.movements.unshift({
+        id: 'mv_' + Date.now(),
+        time: new Date().toLocaleTimeString('es-CL'),
+        cashier: 'Caja 1',
+        type,
+        note,
+        amount
+      });
+      document.getElementById('mv-amount').value = '';
+      document.getElementById('mv-note').value = '';
+      renderAll();
+      await pushState(false);
+    }
+
+    function renderFamilies() {
+      const el = document.getElementById('family-tabs');
+      const tabs = [{ id: 'ALL', name: 'Todas', icon: '📦' }, ...(state.families || [])];
+      el.innerHTML = tabs.map(f => `
+        <button onclick="selectedFamily='${f.id}';renderFamilies();renderProducts()"
+          class="px-2.5 py-1 rounded-lg text-xs font-medium border ${selectedFamily === f.id ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-950 text-slate-300 border-slate-800'}">
+          ${f.icon || ''} ${f.name}
+        </button>
+      `).join('');
+    }
+
+    function renderProducts() {
+      const q = (document.getElementById('prod-search').value || '').toLowerCase();
+      const list = (state.products || []).filter(p =>
+        (selectedFamily === 'ALL' || p.familyId === selectedFamily) &&
+        p.name.toLowerCase().includes(q)
+      );
+      document.getElementById('products-grid').innerHTML = list.map(p => `
+        <button onclick="addToCart('${p.id}')" class="text-left bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-lg p-3">
+          <div class="flex justify-between items-start gap-2">
+            <span class="font-semibold text-sm">${p.name}</span>
+            ${p.key ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">${p.key}</span>` : ''}
+          </div>
+          <div class="flex justify-between text-xs mt-2">
+            <span class="text-emerald-400 font-bold">${clp(p.price)}</span>
+            <span class="text-slate-400">Stock: ${p.stock}</span>
+          </div>
+        </button>
+      `).join('');
+    }
+
+    function renderAll() {
+      renderFamilies();
+      renderProducts();
+      renderCart();
+
+      const active = (state.sales || []).filter(s => s.status !== 'ANULADA');
+      const totalSales = active.reduce((a, b) => a + (Number(b.total) || 0), 0);
+      const totalCost = active.reduce((a, b) => a + (Number(b.cost) || 0), 0);
+      const profit = totalSales - totalCost;
+
+      const movIn = (state.movements || []).filter(m => m.type === 'IN').reduce((a, b) => a + (Number(b.amount) || 0), 0);
+      const movOut = (state.movements || []).filter(m => m.type === 'OUT').reduce((a, b) => a + (Number(b.amount) || 0), 0);
+      const opening = Number(state.shift?.openingCash ?? state.config?.openingCash ?? 6000);
+      const expected = opening + totalSales + movIn - movOut;
+
+      document.getElementById('kpi-opening').textContent = clp(opening);
+      document.getElementById('kpi-expected').textContent = `Esperado en cajón: ${clp(expected)}`;
+      document.getElementById('kpi-sales').textContent = clp(totalSales);
+      document.getElementById('kpi-tickets').textContent = `${active.length} tickets activos`;
+      document.getElementById('kpi-cost').textContent = clp(totalCost);
+      document.getElementById('kpi-profit').textContent = clp(profit);
+      document.getElementById('kpi-split').textContent =
+        `Luz ${clp(profit * 0.2)} · Petr ${clp(profit * 0.2)} · Libre ${clp(profit * 0.6)}`;
+
+      document.getElementById('mv-tbody').innerHTML = (state.movements || []).map(m => `
+        <tr>
+          <td class="py-1.5 text-xs">${m.time}</td>
+          <td><span class="px-2 py-0.5 rounded text-xs ${m.type === 'IN' ? 'bg-emerald-950 text-emerald-300' : 'bg-rose-950 text-rose-300'}">${m.type}</span></td>
+          <td>${m.note}</td>
+          <td class="text-right font-semibold ${m.type === 'IN' ? 'text-emerald-400' : 'text-rose-400'}">${m.type === 'IN' ? '+' : '-'}${clp(m.amount)}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('sales-tbody').innerHTML = (state.sales || []).map(s => `
+        <tr class="${s.status === 'ANULADA' ? 'opacity-50 line-through' : ''}">
+          <td class="py-1.5 font-mono text-xs">${s.id}</td>
+          <td class="text-xs">${s.date}</td>
+          <td><span class="text-xs ${s.status === 'ANULADA' ? 'text-rose-400' : 'text-emerald-400'}">${s.status}</span></td>
+          <td class="text-xs">${s.note || ''}</td>
+          <td class="text-right font-semibold">${clp(s.total)}</td>
+          <td class="text-right">
+            <button onclick="toggleVoid('${s.id}')" class="text-xs px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700">${s.status === 'ANULADA' ? 'Activar' : 'Anular'}</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    loadLocal();
+    renderAll();
+    pullState(false);
+    setInterval(() => pullState(false), 15000);
+  </script>
+</body>
+</html>
