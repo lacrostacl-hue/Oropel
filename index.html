@@ -6,6 +6,7 @@
   <title>OROPEL POS v10 — Terminal Táctil Offline-First</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
     :root {
       --bezel: #111827;
@@ -259,7 +260,7 @@
         <div class="flex items-center gap-3">
           <div class="bg-amber-400 text-slate-950 font-black px-2.5 py-1 rounded text-sm tracking-tight shadow">OROPEL</div>
           <div>
-            <h1 class="text-sm sm:text-base font-bold leading-tight">Terminal POS <span class="text-sky-200 font-mono text-xs">v10.2 Fit-All</span></h1>
+            <h1 class="text-sm sm:text-base font-bold leading-tight">Terminal POS <span class="text-sky-200 font-mono text-xs">v10.3 Barcode</span></h1>
             <p id="fb-status" class="text-[11px] text-sky-200/90 leading-tight">Iniciando modo local...</p>
           </div>
         </div>
@@ -367,7 +368,10 @@
             <!-- Family Filter Row (Orange pills) -->
             <div class="flex flex-wrap items-center gap-1.5">
               <div id="pos-family-tabs" class="flex flex-wrap gap-1.5 flex-1"></div>
-              <input id="prod-search" oninput="renderPosProducts()" onkeydown="handleSearchKeydown(event)" placeholder="Buscar / código (/)..." class="bg-white border-2 border-slate-400 rounded-lg px-2.5 py-1 text-xs font-semibold w-36 sm:w-44 focus:outline-none focus:border-sky-600" />
+              <div class="flex items-center gap-1">
+                <input id="prod-search" oninput="renderPosProducts()" onkeydown="handleSearchKeydown(event)" placeholder="Buscar / código (/)..." class="bg-white border-2 border-slate-400 rounded-lg px-2.5 py-1 text-xs font-semibold w-32 sm:w-40 focus:outline-none focus:border-sky-600" />
+                <button type="button" onclick="openBarcodeScanner('pos')" title="Escanear código de barra con cámara" class="btn-gloss btn-blue px-2.5 py-1 text-xs">📷</button>
+              </div>
             </div>
 
             <!-- Tactile Product Grid -->
@@ -439,6 +443,7 @@
                 <thead class="bg-slate-100 text-slate-700 border-b border-slate-300">
                   <tr>
                     <th class="py-2 px-2">Tecla</th>
+                    <th class="px-2">Código</th>
                     <th class="px-2">Producto</th>
                     <th class="px-2">Familia</th>
                     <th class="px-2 text-right">Precio</th>
@@ -590,6 +595,22 @@
           </div>
         </div>
       </section>
+    </div>
+  </div>
+
+    <div id="barcode-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl border-2 border-slate-800">
+      <div class="bg-slate-900 text-white px-4 py-2.5 flex items-center justify-between">
+        <span class="font-bold text-sm" id="barcode-modal-title">📷 Escanear Código de Barra</span>
+        <button type="button" onclick="closeBarcodeScanner()" class="text-rose-400 hover:text-rose-200 font-bold text-lg leading-none">✕</button>
+      </div>
+      <div class="p-3 space-y-2">
+        <div id="barcode-reader" class="w-full rounded-lg overflow-hidden bg-slate-100 min-h-[220px]"></div>
+        <p id="barcode-status" class="text-[11px] text-center text-slate-600">Apunta la cámara al código de barra (EAN-13, EAN-8, UPC, Code 128)...</p>
+        <div class="flex gap-2">
+          <button type="button" onclick="closeBarcodeScanner()" class="flex-1 btn-gloss btn-red py-2 text-xs">Cancelar</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1088,6 +1109,10 @@
             <input id="p-cost" type="number" class="swal2-input m-0 w-full" placeholder="Costo unitario IVA incl. ($)" />
             <input id="p-stock" type="number" class="swal2-input m-0 w-full" placeholder="Stock inicial" value="20" />
             <input id="p-key" class="swal2-input m-0 w-full" maxlength="2" value="${nextSlot}" placeholder="Tecla rápida" />
+            <div class="flex gap-1.5 items-center">
+              <input id="p-barcode" class="swal2-input m-0 flex-1" placeholder="Código de barra (opcional)" />
+              <button type="button" onclick="openBarcodeScanner('input', 'p-barcode')" class="px-3 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shrink-0">📷</button>
+            </div>
           </div>
         `,
         showCancelButton: true, confirmButtonText: 'Guardar'
@@ -1099,8 +1124,9 @@
       const cost = Number(document.getElementById('p-cost').value) || 0;
       const stock = Number(document.getElementById('p-stock').value) || 0;
       const key = document.getElementById('p-key').value.trim().toUpperCase();
+      const barcode = (document.getElementById('p-barcode')?.value || '').trim();
       if (!name || price <= 0) return;
-      state.products.push({ id: 'p_' + Date.now(), key, name, familyId, price, cost, stock });
+      state.products.push({ id: 'p_' + Date.now(), key, barcode, name, familyId, price, cost, stock });
       saveLocal(true);
       renderAll();
       pushState(true);
@@ -1122,6 +1148,10 @@
             <input id="ep-cost" type="number" class="swal2-input m-0 w-full" value="${p.cost || 0}" placeholder="Costo unitario" />
             <input id="ep-stock" type="number" class="swal2-input m-0 w-full" value="${p.stock || 0}" placeholder="Stock" />
             <input id="ep-key" class="swal2-input m-0 w-full" maxlength="2" value="${p.key || ''}" placeholder="Tecla rápida" />
+            <div class="flex gap-1.5 items-center">
+              <input id="ep-barcode" class="swal2-input m-0 flex-1" value="${p.barcode || ''}" placeholder="Código de barra (opcional)" />
+              <button type="button" onclick="openBarcodeScanner('input', 'ep-barcode')" class="px-3 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shrink-0">📷</button>
+            </div>
           </div>
         `
       });
@@ -1139,6 +1169,7 @@
       p.cost = Number(document.getElementById('ep-cost').value) || 0;
       p.stock = Math.max(0, Number(document.getElementById('ep-stock').value) || 0);
       p.key = document.getElementById('ep-key').value.trim().toUpperCase();
+      p.barcode = (document.getElementById('ep-barcode')?.value || '').trim();
       saveLocal(true);
       renderAll();
       pushState(true);
@@ -1290,7 +1321,7 @@
       const csv = [header, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-      a.download = 'ventas_oropel_v10_2.csv';
+      a.download = 'ventas_oropel_v10_3.csv';
       a.click();
     }
 
@@ -1348,7 +1379,7 @@
       const q = (document.getElementById('prod-search').value || '').toLowerCase();
       const list = (state.products || []).filter(p =>
         (selectedFamily === 'ALL' || p.familyId === selectedFamily) &&
-        String(p.name || '').toLowerCase().includes(q)
+        (String(p.name || '').toLowerCase().includes(q) || String(p.barcode || '').toLowerCase().includes(q))
       );
       document.getElementById('pos-products-grid').innerHTML = list.map((p, idx) => {
         const hk = getProductHotkey(p, idx);
@@ -1380,10 +1411,11 @@
 
       const famMap = new Map((state.families || []).map(f => [f.id, f.name]));
       const q = (document.getElementById('mgmt-prod-search')?.value || '').toLowerCase();
-      const rows = (state.products || []).filter(p => String(p.name || '').toLowerCase().includes(q));
+      const rows = (state.products || []).filter(p => (String(p.name || '').toLowerCase().includes(q) || String(p.barcode || '').toLowerCase().includes(q)));
       document.getElementById('mgmt-products-tbody').innerHTML = rows.map(p => `
         <tr class="hover:bg-slate-50">
           <td class="py-1.5 px-2 font-mono font-bold text-sky-700">${p.key || '—'}</td>
+          <td class="px-2 font-mono text-[11px] text-slate-600">${p.barcode || '—'}</td>
           <td class="px-2 font-bold">${p.name}</td>
           <td class="px-2 text-slate-600">${famMap.get(p.familyId) || '—'}</td>
           <td class="px-2 text-right font-mono font-bold text-emerald-700">${clp(p.price)}</td>
@@ -1393,14 +1425,14 @@
             <button onclick="openEditProductModal('${p.id}')" class="px-2 py-0.5 rounded bg-sky-100 hover:bg-sky-200 text-sky-800 font-bold">Editar</button>
           </td>
         </tr>
-      `).join('') || '<tr><td colspan="7" class="text-center py-6 text-slate-400">Sin productos.</td></tr>';
+      `).join('') || '<tr><td colspan="8" class="text-center py-6 text-slate-400">Sin productos.</td></tr>';
     }
 
     function handleSearchKeydown(e) {
       if (e.key === 'Enter') {
         const q = e.target.value.trim().toLowerCase();
         if (!q) return;
-        const match = (state.products || []).find(p => String(p.name || '').toLowerCase().includes(q) || String(p.key || '').toLowerCase() === q);
+        const match = (state.products || []).find(p => (String(p.name || '').toLowerCase().includes(q) || String(p.barcode || '').toLowerCase().includes(q)) || String(p.key || '').toLowerCase() === q);
         if (match) { addToCart(match.id); e.target.value = ''; renderPosProducts(); }
       }
     }
@@ -1420,7 +1452,7 @@
       const q = (document.getElementById('prod-search').value || '').toLowerCase();
       const visibleList = (state.products || []).filter(p =>
         (selectedFamily === 'ALL' || p.familyId === selectedFamily) &&
-        String(p.name || '').toLowerCase().includes(q)
+        (String(p.name || '').toLowerCase().includes(q) || String(p.barcode || '').toLowerCase().includes(q))
       );
       const explicitMatch = (state.products || []).find(p => String(p.key || '').toUpperCase() === key);
       const slotIndex = HOTKEY_SLOTS.indexOf(key);
@@ -1526,6 +1558,86 @@
           </tr>
         `;
       }).join('') || '<tr><td colspan="10" class="text-center py-6 text-slate-400">Sin ventas registradas en este mes.</td></tr>';
+    }
+
+
+    let html5QrScanner = null;
+    let scannerTargetMode = 'pos';
+    let scannerTargetInputId = null;
+
+    async function openBarcodeScanner(mode = 'pos', inputId = null) {
+      scannerTargetMode = mode;
+      scannerTargetInputId = inputId;
+      const modal = document.getElementById('barcode-modal');
+      const status = document.getElementById('barcode-status');
+      const title = document.getElementById('barcode-modal-title');
+      if (title) title.textContent = mode === 'pos' ? '📷 Escanear para agregar al ticket' : '📷 Escanear código de producto';
+      if (status) status.textContent = 'Solicitando acceso a la cámara...';
+      if (modal) modal.classList.remove('hidden');
+
+      if (typeof Html5Qrcode === 'undefined') {
+        if (status) status.textContent = 'No se pudo cargar la librería de escaneo. Revisa tu conexión a internet.';
+        return;
+      }
+      try {
+        if (html5QrScanner) {
+          try { await html5QrScanner.stop(); } catch (_) {}
+          html5QrScanner.clear();
+        }
+        html5QrScanner = new Html5Qrcode('barcode-reader');
+        await html5QrScanner.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 240, height: 140 } },
+          onBarcodeScanned,
+          () => {}
+        );
+        if (status) status.textContent = 'Apunta al código de barra...';
+      } catch (err) {
+        if (status) status.textContent = 'Error de cámara: ' + (err?.message || err);
+      }
+    }
+
+    async function closeBarcodeScanner() {
+      const modal = document.getElementById('barcode-modal');
+      if (modal) modal.classList.add('hidden');
+      if (html5QrScanner) {
+        try { await html5QrScanner.stop(); } catch (_) {}
+        try { html5QrScanner.clear(); } catch (_) {}
+        html5QrScanner = null;
+      }
+    }
+
+    async function onBarcodeScanned(decodedText) {
+      const code = String(decodedText || '').trim();
+      if (!code) return;
+      await closeBarcodeScanner();
+      if (scannerTargetMode === 'input' && scannerTargetInputId) {
+        const inp = document.getElementById(scannerTargetInputId);
+        if (inp) { inp.value = code; inp.focus(); }
+        return;
+      }
+      const match = (state.products || []).find(p => p.barcode && String(p.barcode).trim() === code);
+      if (match) {
+        addToCart(match.id);
+        await openSwal({ icon: 'success', title: 'Agregado al ticket', text: `${match.name} (${code})`, timer: 1100, showConfirmButton: false });
+      } else {
+        const res = await openSwal({
+          icon: 'question',
+          title: 'Código no registrado',
+          text: `No se encontró un producto con código ${code}. ¿Deseas crearlo ahora?`,
+          showCancelButton: true,
+          confirmButtonText: 'Crear producto',
+          cancelButtonText: 'Cerrar'
+        });
+        if (res.isConfirmed) {
+          switchTab('products');
+          await openAddProductModal();
+          setTimeout(() => {
+            const bInp = document.getElementById('p-barcode');
+            if (bInp) bInp.value = code;
+          }, 150);
+        }
+      }
     }
 
     loadLocal();
