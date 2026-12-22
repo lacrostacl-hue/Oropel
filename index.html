@@ -260,7 +260,7 @@
         <div class="flex items-center gap-3">
           <div class="bg-amber-400 text-slate-950 font-black px-2.5 py-1 rounded text-sm tracking-tight shadow">OROPEL</div>
           <div>
-            <h1 class="text-sm sm:text-base font-bold leading-tight">Terminal POS <span class="text-sky-200 font-mono text-xs">v10.3 Barcode</span></h1>
+            <h1 class="text-sm sm:text-base font-bold leading-tight">Terminal POS <span class="text-sky-200 font-mono text-xs">v10.4 Barcode-Fix</span></h1>
             <p id="fb-status" class="text-[11px] text-sky-200/90 leading-tight">Iniciando modo local...</p>
           </div>
         </div>
@@ -598,7 +598,7 @@
     </div>
   </div>
 
-    <div id="barcode-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3">
+    <div id="barcode-modal" class="hidden fixed inset-0 z-[99999] bg-black/80 flex items-center justify-center p-3">
     <div class="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl border-2 border-slate-800">
       <div class="bg-slate-900 text-white px-4 py-2.5 flex items-center justify-between">
         <span class="font-bold text-sm" id="barcode-modal-title">📷 Escanear Código de Barra</span>
@@ -1096,7 +1096,7 @@
       pushState(true);
     }
 
-    async function openAddProductModal() {
+    async function openAddProductModal(prefillBarcode = "") {
       const opts = (state.families || []).map(f => `<option value="${f.id}">${f.icon || ''} ${f.name}</option>`).join('');
       const nextSlot = HOTKEY_SLOTS[state.products.length] || '';
       const r = await openSwal({
@@ -1110,7 +1110,7 @@
             <input id="p-stock" type="number" class="swal2-input m-0 w-full" placeholder="Stock inicial" value="20" />
             <input id="p-key" class="swal2-input m-0 w-full" maxlength="2" value="${nextSlot}" placeholder="Tecla rápida" />
             <div class="flex gap-1.5 items-center">
-              <input id="p-barcode" class="swal2-input m-0 flex-1" placeholder="Código de barra (opcional)" />
+              <input id="p-barcode" class="swal2-input m-0 flex-1" value="${String(prefillBarcode || '').replace(/"/g, '&quot;')}" placeholder="Código de barra (opcional)" />
               <button type="button" onclick="openBarcodeScanner('input', 'p-barcode')" class="px-3 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shrink-0">📷</button>
             </div>
           </div>
@@ -1321,7 +1321,7 @@
       const csv = [header, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-      a.download = 'ventas_oropel_v10_3.csv';
+      a.download = 'ventas_oropel_v10_4.csv';
       a.click();
     }
 
@@ -1613,7 +1613,7 @@
       await closeBarcodeScanner();
       if (scannerTargetMode === 'input' && scannerTargetInputId) {
         const inp = document.getElementById(scannerTargetInputId);
-        if (inp) { inp.value = code; inp.focus(); }
+        if (inp) { inp.value = code; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.focus(); }
         return;
       }
       const match = (state.products || []).find(p => p.barcode && String(p.barcode).trim() === code);
@@ -1631,11 +1631,7 @@
         });
         if (res.isConfirmed) {
           switchTab('products');
-          await openAddProductModal();
-          setTimeout(() => {
-            const bInp = document.getElementById('p-barcode');
-            if (bInp) bInp.value = code;
-          }, 150);
+          await openAddProductModal(code);
         }
       }
     }
