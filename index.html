@@ -1779,6 +1779,25 @@
       applyBarcodeVideoTransform();
     }
 
+    function isRearCameraLabel(label) {
+      return /back|rear|environment|trasera|posterior|world|facing back|0,?\s*facing back/i.test(String(label || ''));
+    }
+    function isFrontCameraLabel(label) {
+      return /front|user|face|frontal|delantera|selfie|true ?depth/i.test(String(label || ''));
+    }
+    function pickRearCamera(cams) {
+      if (!Array.isArray(cams) || !cams.length) return null;
+      const rear = cams.filter(c => isRearCameraLabel(c.label) && !isFrontCameraLabel(c.label));
+      if (rear.length) {
+        // Prefer main/wide rear camera over ultra-wide/macro if labeled
+        const mainCam = rear.find(c => /main|wide|0|principal/i.test(c.label || '') && !/ultra|macro|tele/i.test(c.label || ''));
+        return mainCam || rear[0];
+      }
+      const nonFront = cams.filter(c => !isFrontCameraLabel(c.label));
+      if (nonFront.length) return nonFront[nonFront.length - 1];
+      return cams[cams.length - 1];
+    }
+
     async function startScannerWithCamera(camIdOrConfig) {
       const status = document.getElementById('barcode-status');
       if (html5QrScanner) {
@@ -1786,23 +1805,36 @@
         try { html5QrScanner.clear(); } catch (_) {}
       }
       html5QrScanner = new Html5Qrcode('barcode-reader');
-      await html5QrScanner.start(
-        camIdOrConfig,
-        {
-          fps: 12,
-          qrbox: { width: 280, height: 120 },
-          aspectRatio: 1.777778,
-          videoConstraints: {
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-            focusMode: 'continuous'
-          }
+
+      const config = {
+        fps: 14,
+        qrbox: (viewfinderWidth, viewfinderHeight) => {
+          const w = Math.min(320, Math.max(220, Math.floor(viewfinderWidth * 0.82)));
+          const h = Math.min(150, Math.max(95, Math.floor(viewfinderHeight * 0.42)));
+          return { width: w, height: h };
         },
-        onBarcodeScanned,
-        () => {}
-      );
-      setTimeout(applyBarcodeVideoTransform, 200);
-      if (status) status.textContent = 'Apunta al código de barra (distancia 20–35 cm en notebook)...';
+        aspectRatio: 1.777778,
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+      };
+
+      const isStringId = typeof camIdOrConfig === 'string' && camIdOrConfig.length > 0;
+      const target = isStringId
+        ? camIdOrConfig
+        : { facingMode: { exact: 'environment' } };
+
+      try {
+        await html5QrScanner.start(target, config, onBarcodeScanned, () => {});
+      } catch (err) {
+        // Fallback if exact environment is not supported by browser/device
+        const fallback = isStringId ? { facingMode: 'environment' } : { facingMode: 'environment' };
+        await html5QrScanner.start(fallback, config, onBarcodeScanned, () => {});
+      }
+
+      // Rear cameras should not be mirrored by default
+      const camObj = availableCameras.find(c => c.id === camIdOrConfig);
+      barcodeMirror = camObj ? isFrontCameraLabel(camObj.label) : false;
+      setTimeout(applyBarcodeVideoTransform, 250);
+      if (status) status.textContent = 'Cámara trasera activa · apunta al código de barra';
     }
 
     async function switchBarcodeCamera(camId) {
@@ -1838,9 +1870,16 @@
           availableCameras = [];
         }
         if (sel && availableCameras.length) {
-          sel.innerHTML = availableCameras.map((c, i) => `<option value="${c.id}">${c.label || 'Cámara ' + (i + 1)}</option>`).join('');
-          const preferred = availableCameras.find(c => /back|rear|trasera|environment/i.test(c.label || '')) || availableCameras[0];
-          activeCameraId = activeCameraId && availableCameras.some(c => c.id === activeCameraId) ? activeCameraId : preferred.id;
+          sel.innerHTML = availableCameras.map((c, i) => {
+            const tag = isRearCameraLabel(c.label) ? ' (Trasera)' : (isFrontCameraLabel(c.label) ? ' (Frontal)' : '');
+            return `<option value="${c.id}">${(c.label || 'Cámara ' + (i + 1)) + tag}</option>`;
+          }).join('');
+          const preferred = pickRearCamera(availableCameras) || availableCameras[availableCameras.length - 1];
+          const currentStillRear = activeCameraId && availableCameras.some(c => {
+            const found = c.id === activeCameraId;
+            return found && !isFrontCameraLabel(c.label);
+          });
+          activeCameraId = currentStillRear ? activeCameraId : preferred.id;
           sel.value = activeCameraId;
           await startScannerWithCamera(activeCameraId);
         } else {
