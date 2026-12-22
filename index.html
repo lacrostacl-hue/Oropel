@@ -94,6 +94,144 @@
       border-color: #94a3b8;
     }
 
+    html, body {
+      min-height: 100dvh;
+      margin: 0;
+      overflow-x: hidden;
+    }
+
+    @media (min-width: 1024px) and (min-height: 700px) {
+      html, body {
+        height: 100dvh;
+        overflow: hidden;
+      }
+      body {
+        padding: 8px !important;
+      }
+      .pos-bezel {
+        height: 100%;
+        max-width: none !important;
+        display: flex;
+        flex-direction: column;
+      }
+      .pos-screen {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      #tab-pos {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        padding: 8px !important;
+        gap: 8px;
+      }
+      #tab-pos > .pos-lcd-bar {
+        margin-bottom: 0 !important;
+        padding: 6px 12px !important;
+        flex-shrink: 0;
+      }
+      #tab-pos > .grid {
+        flex: 1 1 auto;
+        min-height: 0;
+        height: 100%;
+      }
+      #tab-pos .lg\:col-span-4 {
+        min-height: 0;
+        height: 100%;
+        gap: 8px !important;
+      }
+      #tab-pos .lg\:col-span-4 > div:first-child {
+        flex: 1 1 auto;
+        min-height: 110px;
+        height: auto !important;
+      }
+      #tab-pos .lg\:col-span-4 > div:last-child {
+        flex-shrink: 0;
+        padding: 8px !important;
+      }
+      #tab-pos .num-key {
+        aspect-ratio: auto !important;
+        height: clamp(34px, 4.4vh, 52px);
+        font-size: 0.9rem;
+      }
+      #tab-pos .lg\:col-span-6 {
+        min-height: 0;
+        height: 100%;
+        gap: 6px !important;
+      }
+      #pos-products-grid {
+        flex: 1 1 auto;
+        min-height: 0;
+        height: 100%;
+        overflow-y: auto;
+        align-content: start;
+        padding: 8px !important;
+        gap: 6px !important;
+      }
+      #pos-products-grid .btn-gloss {
+        min-height: 62px !important;
+        padding: 8px !important;
+      }
+      #tab-pos .lg\:col-span-2 {
+        min-height: 0;
+        height: 100%;
+        gap: 6px !important;
+      }
+      #tab-pos .lg\:col-span-2 .btn-gloss {
+        padding-top: 7px !important;
+        padding-bottom: 7px !important;
+      }
+      #tab-products, #tab-history {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+      }
+    }
+
+    @media (max-width: 640px) {
+      body {
+        padding: 4px !important;
+      }
+      .pos-bezel {
+        padding: 4px;
+        border-radius: 12px;
+      }
+      .pos-lcd-bar #lcd-total {
+        font-size: 1.5rem !important;
+      }
+      #pos-products-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        min-height: 220px !important;
+      }
+      .num-key {
+        height: 46px;
+        aspect-ratio: auto !important;
+        font-size: 0.95rem;
+      }
+      #tab-pos .lg\:col-span-2 {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      #tab-pos .lg\:col-span-2 > .border-t,
+      #tab-pos .lg\:col-span-2 > label,
+      #tab-pos .lg\:col-span-2 > button:last-child {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (min-width: 641px) and (max-width: 1023px) {
+      body {
+        padding: 6px !important;
+      }
+      #pos-products-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        min-height: 260px !important;
+      }
+    }
+
     @media print {
       body * { visibility: hidden; }
       #ticket-print-area, #ticket-print-area * { visibility: visible; }
@@ -106,30 +244,21 @@
 <body class="min-h-screen p-2 sm:p-4">
   <div class="max-w-7xl mx-auto pos-bezel">
     <div class="pos-screen">
-      <!-- Top Terminal Status & Navigation Bar -->
       <header class="bg-gradient-to-b from-sky-800 to-sky-950 text-white px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-900">
         <div class="flex items-center gap-3">
           <div class="bg-amber-400 text-slate-950 font-black px-2.5 py-1 rounded text-sm tracking-tight shadow">OROPEL</div>
           <div>
-            <h1 class="text-sm sm:text-base font-bold leading-tight">Terminal POS <span class="text-sky-200 font-mono text-xs">v10 Offline</span></h1>
+            <h1 class="text-sm sm:text-base font-bold leading-tight">Terminal POS <span class="text-sky-200 font-mono text-xs">v10 Responsive</span></h1>
             <p id="fb-status" class="text-[11px] text-sky-200/90 leading-tight">Iniciando modo local...</p>
           </div>
         </div>
 
-        <!-- Tabs -->
         <nav class="flex items-center gap-1.5" role="tablist">
-          <button id="tab-btn-pos" onclick="switchTab('pos')" class="pos-tab-active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border">
-            🖥️ Caja POS
-          </button>
-          <button id="tab-btn-products" onclick="switchTab('products')" class="pos-tab-idle px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border">
-            📦 Productos
-          </button>
-          <button id="tab-btn-history" onclick="switchTab('history')" class="pos-tab-idle px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border">
-            📊 Historial
-          </button>
+          <button id="tab-btn-pos" onclick="switchTab('pos')" class="pos-tab-active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border">🖥️ Caja POS</button>
+          <button id="tab-btn-products" onclick="switchTab('products')" class="pos-tab-idle px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border">📦 Productos</button>
+          <button id="tab-btn-history" onclick="switchTab('history')" class="pos-tab-idle px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border">📊 Historial</button>
         </nav>
 
-        <!-- Quick Utility Icons -->
         <div class="flex flex-wrap items-center gap-1.5">
           <button onclick="connectBluetoothPrinter()" id="bt-btn" class="px-2.5 py-1 rounded bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold border border-indigo-300/40">BT 58mm</button>
           <button onclick="pushState(true)" class="px-2.5 py-1 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold">Guardar FB</button>
@@ -137,9 +266,7 @@
         </div>
       </header>
 
-      <!-- ================= TAB 1: CAJA POS (CLÁSICA TÁCTIL) ================= -->
       <section id="tab-pos" class="p-3 bg-slate-200/70">
-        <!-- Top LCD Strip -->
         <div class="pos-lcd-bar rounded-lg px-3 py-2 mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <div class="text-[11px] font-bold text-slate-500 uppercase">Total Ticket / Cambio</div>
@@ -149,26 +276,14 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs">
-            <div class="bg-white/90 border border-slate-300 rounded px-2.5 py-1">
-              <span class="text-slate-500">Hoy:</span>
-              <b id="pos-mini-today" class="text-emerald-700 font-mono">$0</b>
-            </div>
-            <div class="bg-white/90 border border-slate-300 rounded px-2.5 py-1">
-              <span class="text-slate-500">Cajón est.:</span>
-              <b id="pos-mini-expected" class="text-slate-900 font-mono">$0</b>
-            </div>
-            <div class="bg-white/90 border border-slate-300 rounded px-2.5 py-1">
-              <span class="text-slate-500">Medio:</span>
-              <b id="pos-mini-method" class="text-sky-700">Efectivo</b>
-            </div>
+            <div class="bg-white/90 border border-slate-300 rounded px-2.5 py-1"><span class="text-slate-500">Hoy:</span> <b id="pos-mini-today" class="text-emerald-700 font-mono">$0</b></div>
+            <div class="bg-white/90 border border-slate-300 rounded px-2.5 py-1"><span class="text-slate-500">Cajón est.:</span> <b id="pos-mini-expected" class="text-slate-900 font-mono">$0</b></div>
+            <div class="bg-white/90 border border-slate-300 rounded px-2.5 py-1"><span class="text-slate-500">Medio:</span> <b id="pos-mini-method" class="text-sky-700">Efectivo</b></div>
           </div>
         </div>
 
-        <!-- Main 3-Column Classic Terminal Layout -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
-          <!-- LEFT: Ticket Receipt + Numeric Keypad -->
           <div class="lg:col-span-4 flex flex-col gap-3">
-            <!-- Paper Receipt View -->
             <div class="bg-white border-2 border-slate-400 rounded-lg shadow-inner flex flex-col h-64 sm:h-72">
               <div class="bg-slate-800 text-white text-xs font-bold px-3 py-1.5 flex justify-between items-center">
                 <span>TICKET ACTUAL</span>
@@ -178,13 +293,10 @@
               <div class="bg-slate-100 border-t-2 border-slate-300 px-3 py-2 text-xs font-mono space-y-0.5">
                 <div class="flex justify-between text-slate-600"><span>Neto est.</span><span id="cart-net">$0</span></div>
                 <div class="flex justify-between text-slate-600"><span>IVA 19% incl.</span><span id="cart-iva">$0</span></div>
-                <div class="flex justify-between text-sm font-black text-slate-900 pt-1 border-t border-slate-300">
-                  <span>TOTAL</span><span id="cart-total">$0</span>
-                </div>
+                <div class="flex justify-between text-sm font-black text-slate-900 pt-1 border-t border-slate-300"><span>TOTAL</span><span id="cart-total">$0</span></div>
               </div>
             </div>
 
-            <!-- Round Glossy Numeric Keypad -->
             <div class="bg-slate-300 border-2 border-slate-400 rounded-xl p-2.5 shadow-inner">
               <div class="flex items-center justify-between mb-2 bg-white border border-slate-400 rounded px-2.5 py-1 font-mono text-sm">
                 <span class="text-[11px] text-slate-500">CANT / EFECT.:</span>
@@ -195,17 +307,14 @@
                 <button type="button" onclick="keypadPress('7')" class="num-key">7</button>
                 <button type="button" onclick="keypadPress('8')" class="num-key">8</button>
                 <button type="button" onclick="keypadPress('9')" class="num-key">9</button>
-
                 <button type="button" onclick="keypadQtyStep(-1)" class="num-key num-key-blue text-xs">-1</button>
                 <button type="button" onclick="keypadPress('4')" class="num-key">4</button>
                 <button type="button" onclick="keypadPress('5')" class="num-key">5</button>
                 <button type="button" onclick="keypadPress('6')" class="num-key">6</button>
-
                 <button type="button" onclick="keypadSetQty()" class="num-key num-key-blue text-[11px]">×QTY</button>
                 <button type="button" onclick="keypadPress('1')" class="num-key">1</button>
                 <button type="button" onclick="keypadPress('2')" class="num-key">2</button>
                 <button type="button" onclick="keypadPress('3')" class="num-key">3</button>
-
                 <button type="button" onclick="keypadClear()" class="num-key num-key-red">C</button>
                 <button type="button" onclick="keypadPress('0')" class="num-key">0</button>
                 <button type="button" onclick="keypadPress('00')" class="num-key text-sm">00</button>
@@ -214,53 +323,36 @@
             </div>
           </div>
 
-          <!-- CENTER: Family Pills + Color-Coded Product Matrix -->
           <div class="lg:col-span-6 flex flex-col gap-2.5">
-            <!-- Family Filter Row (Orange pills) -->
             <div class="flex flex-wrap items-center gap-1.5">
               <div id="pos-family-tabs" class="flex flex-wrap gap-1.5 flex-1"></div>
               <input id="prod-search" oninput="renderPosProducts()" onkeydown="handleSearchKeydown(event)" placeholder="Buscar / código (/)..." class="bg-white border-2 border-slate-400 rounded-lg px-2.5 py-1 text-xs font-semibold w-36 sm:w-44 focus:outline-none focus:border-sky-600" />
             </div>
-
-            <!-- Tactile Product Grid -->
             <div id="pos-products-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 content-start bg-white/80 border-2 border-slate-300 rounded-xl p-2.5 min-h-[360px]"></div>
-
             <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 px-1">
               <span>Teclas: <kbd class="px-1 bg-white border rounded font-mono">123</kbd> <kbd class="px-1 bg-white border rounded font-mono">QWE</kbd> <kbd class="px-1 bg-white border rounded font-mono">ASD</kbd> <kbd class="px-1 bg-white border rounded font-mono">ZXC</kbd> · <kbd class="px-1 bg-white border rounded font-mono">/</kbd> buscar · <kbd class="px-1 bg-white border rounded font-mono">Enter</kbd> cobrar</span>
-              <label class="flex items-center gap-1 cursor-pointer font-semibold">
-                <input id="hotkeys-enabled" type="checkbox" checked class="rounded" />
-                Atajos activos
-              </label>
+              <label class="flex items-center gap-1 cursor-pointer font-semibold"><input id="hotkeys-enabled" type="checkbox" checked class="rounded" /> Atajos activos</label>
             </div>
           </div>
 
-          <!-- RIGHT: Classic Action Column (Red / Blue / Green / Dark buttons) -->
           <div class="lg:col-span-2 flex flex-col gap-2">
             <button type="button" onclick="printLastSale()" class="btn-gloss btn-orange py-2.5 px-2 text-xs uppercase">🧾 Reimprimir</button>
             <button type="button" onclick="setPaymentMethod('Efectivo')" id="pay-method-efectivo" class="btn-gloss btn-blue py-2.5 px-2 text-xs uppercase ring-2 ring-sky-900">💵 Efectivo</button>
             <button type="button" onclick="setPaymentMethod('Débito')" id="pay-method-debito" class="btn-gloss btn-gray py-2.5 px-2 text-xs uppercase">💳 Débito</button>
             <button type="button" onclick="setPaymentMethod('Transferencia')" id="pay-method-transferencia" class="btn-gloss btn-gray py-2.5 px-2 text-xs uppercase">📲 Transf.</button>
-
             <div class="my-1 border-t border-slate-400"></div>
-
             <button type="button" onclick="voidLastItem()" class="btn-gloss btn-red py-2.5 px-2 text-xs uppercase">↩ Quitar ítem</button>
             <button type="button" onclick="clearCart()" class="btn-gloss btn-red py-2.5 px-2 text-xs uppercase">✖ Cancelar</button>
             <button type="button" onclick="switchTab('products')" class="btn-gloss btn-dark py-2.5 px-2 text-xs uppercase">📦 Productos</button>
             <button type="button" onclick="switchTab('history')" class="btn-gloss btn-dark py-2.5 px-2 text-xs uppercase">📊 Historial</button>
-
             <label class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg px-2 py-1.5 cursor-pointer mt-auto">
-              <input id="auto-print-bt" type="checkbox" checked class="rounded" />
-              Auto-imprimir 58mm
+              <input id="auto-print-bt" type="checkbox" checked class="rounded" /> Auto-imprimir 58mm
             </label>
-
-            <button type="button" onclick="cobrarTicket()" class="btn-gloss btn-green py-4 px-2 text-sm uppercase tracking-wide">
-              ✅ COBRAR<br/><span class="text-[10px] font-normal">SUBTOTAL / TOTAL</span>
-            </button>
+            <button type="button" onclick="cobrarTicket()" class="btn-gloss btn-green py-4 px-2 text-sm uppercase tracking-wide">✅ COBRAR<br/><span class="text-[10px] font-normal">SUBTOTAL / TOTAL</span></button>
           </div>
         </div>
       </section>
 
-      <!-- ================= TAB 2: PRODUCTOS Y FAMILIAS ================= -->
       <section id="tab-products" class="hidden p-4 bg-slate-100 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -272,15 +364,11 @@
             <button onclick="openAddProductModal()" class="btn-gloss btn-green px-3 py-2 text-xs">+ Nuevo Producto</button>
           </div>
         </div>
-
         <div class="grid lg:grid-cols-3 gap-4">
-          <!-- Familias -->
           <div class="bg-white border-2 border-slate-300 rounded-xl p-3 space-y-2">
             <h3 class="font-bold text-sm text-slate-800 border-b border-slate-200 pb-1.5">Familias Registradas</h3>
             <div id="manage-families-list" class="space-y-1.5"></div>
           </div>
-
-          <!-- Productos Table -->
           <div class="lg:col-span-2 bg-white border-2 border-slate-300 rounded-xl p-3 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
               <h3 class="font-bold text-sm text-slate-800">Catálogo de Productos</h3>
@@ -289,15 +377,7 @@
             <div class="overflow-x-auto">
               <table class="w-full text-xs text-left">
                 <thead class="bg-slate-100 text-slate-700 border-b border-slate-300">
-                  <tr>
-                    <th class="py-2 px-2">Tecla</th>
-                    <th class="px-2">Producto</th>
-                    <th class="px-2">Familia</th>
-                    <th class="px-2 text-right">Precio</th>
-                    <th class="px-2 text-right">Costo</th>
-                    <th class="px-2 text-right">Stock</th>
-                    <th class="px-2 text-right">Acciones</th>
-                  </tr>
+                  <tr><th class="py-2 px-2">Tecla</th><th class="px-2">Producto</th><th class="px-2">Familia</th><th class="px-2 text-right">Precio</th><th class="px-2 text-right">Costo</th><th class="px-2 text-right">Stock</th><th class="px-2 text-right">Acciones</th></tr>
                 </thead>
                 <tbody id="mgmt-products-tbody" class="divide-y divide-slate-200"></tbody>
               </table>
@@ -306,7 +386,6 @@
         </div>
       </section>
 
-      <!-- ================= TAB 3: HISTORIAL, KPIs Y CONTABILIDAD ================= -->
       <section id="tab-history" class="hidden p-4 bg-slate-100 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -326,83 +405,25 @@
             <input id="json-import-input" type="file" accept="application/json" class="hidden" onchange="importJSON(event)" />
           </div>
         </div>
-
-        <!-- KPIs Caja & Ventas -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div class="bg-white border-2 border-slate-300 rounded-xl p-3">
-            <div class="flex items-center justify-between">
-              <span class="text-[11px] text-amber-700 font-bold">FONDO DE CAJA</span>
-              <button onclick="editOpeningCashModal()" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold">Editar</button>
-            </div>
-            <div id="kpi-opening" class="text-xl font-black mt-1 text-slate-900">$0</div>
-            <div id="kpi-expected" class="text-[11px] text-slate-500 mt-0.5">Esperado en cajón: $0</div>
-          </div>
-          <div class="bg-white border-2 border-emerald-300 rounded-xl p-3">
-            <div class="text-[11px] text-emerald-700 font-bold">VENTAS DEL DÍA (BRUTAS)</div>
-            <div id="kpi-today" class="text-xl font-black text-emerald-700 mt-1">$0</div>
-            <div id="kpi-today-count" class="text-[11px] text-slate-500 mt-0.5">0 tickets activos hoy</div>
-          </div>
-          <div class="bg-white border-2 border-sky-300 rounded-xl p-3">
-            <div class="text-[11px] text-sky-700 font-bold">VENTAS ACUMULADAS</div>
-            <div id="kpi-sales" class="text-xl font-black text-sky-700 mt-1">$0</div>
-            <div id="kpi-tickets" class="text-[11px] text-slate-500 mt-0.5">0 tickets activos</div>
-          </div>
-          <div class="bg-white border-2 border-slate-300 rounded-xl p-3">
-            <div class="text-[11px] text-slate-600 font-bold">COSTO VENTA ACUM.</div>
-            <div id="kpi-cost" class="text-xl font-black mt-1 text-slate-900">$0</div>
-            <div id="kpi-cost-net" class="text-[11px] text-slate-500 mt-0.5">Costo neto: $0 · IVA créd.: $0</div>
-          </div>
+          <div class="bg-white border-2 border-slate-300 rounded-xl p-3"><div class="flex items-center justify-between"><span class="text-[11px] text-amber-700 font-bold">FONDO DE CAJA</span><button onclick="editOpeningCashModal()" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold">Editar</button></div><div id="kpi-opening" class="text-xl font-black mt-1 text-slate-900">$0</div><div id="kpi-expected" class="text-[11px] text-slate-500 mt-0.5">Esperado en cajón: $0</div></div>
+          <div class="bg-white border-2 border-emerald-300 rounded-xl p-3"><div class="text-[11px] text-emerald-700 font-bold">VENTAS DEL DÍA (BRUTAS)</div><div id="kpi-today" class="text-xl font-black text-emerald-700 mt-1">$0</div><div id="kpi-today-count" class="text-[11px] text-slate-500 mt-0.5">0 tickets activos hoy</div></div>
+          <div class="bg-white border-2 border-sky-300 rounded-xl p-3"><div class="text-[11px] text-sky-700 font-bold">VENTAS ACUMULADAS</div><div id="kpi-sales" class="text-xl font-black text-sky-700 mt-1">$0</div><div id="kpi-tickets" class="text-[11px] text-slate-500 mt-0.5">0 tickets activos</div></div>
+          <div class="bg-white border-2 border-slate-300 rounded-xl p-3"><div class="text-[11px] text-slate-600 font-bold">COSTO VENTA ACUM.</div><div id="kpi-cost" class="text-xl font-black mt-1 text-slate-900">$0</div><div id="kpi-cost-net" class="text-[11px] text-slate-500 mt-0.5">Costo neto: $0 · IVA créd.: $0</div></div>
         </div>
-
-        <!-- 60/20/20 -->
         <div class="grid sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
-          <div class="bg-sky-50 border border-sky-300 rounded-xl p-3">
-            <div class="text-[11px] text-sky-800 font-bold">VENTA NETA</div>
-            <div id="dist-net-sales-card" class="text-lg font-black text-sky-900 mt-0.5">$0</div>
-            <div id="dist-iva-payable" class="text-[10px] text-sky-700 mt-0.5">IVA a pagar est.: $0</div>
-          </div>
-          <div class="bg-amber-50 border border-amber-300 rounded-xl p-3">
-            <div class="text-[11px] text-amber-800 font-bold">IVA DÉBITO (19%)</div>
-            <div id="dist-iva" class="text-lg font-black text-amber-900 mt-0.5">$0</div>
-            <div id="dist-iva-credit" class="text-[10px] text-amber-700 mt-0.5">IVA crédito: $0</div>
-          </div>
-          <div class="bg-white border border-slate-300 rounded-xl p-3">
-            <div class="text-[11px] text-slate-700 font-bold">MARGEN NETO</div>
-            <div id="dist-gross" class="text-lg font-black text-slate-900 mt-0.5">$0</div>
-            <div id="dist-gross-raw" class="text-[10px] text-slate-500 mt-0.5">Bruta − Costo: $0</div>
-          </div>
-          <div class="bg-white border border-sky-200 rounded-xl p-3">
-            <div class="text-[11px] text-sky-700 font-bold">LUZ Y AGUA (20%)</div>
-            <div id="dist-util" class="text-lg font-black text-sky-700 mt-0.5">$0</div>
-            <div class="w-full bg-slate-200 h-1.5 rounded-full mt-1.5 overflow-hidden">
-              <div id="bar-util" class="bg-sky-500 h-1.5" style="width:0%"></div>
-            </div>
-            <div id="meta-util-txt" class="text-[10px] text-slate-500 mt-0.5">0% de $30.000</div>
-          </div>
-          <div class="bg-white border border-purple-200 rounded-xl p-3">
-            <div class="text-[11px] text-purple-700 font-bold">PETRÓLEO (20%)</div>
-            <div id="dist-fuel" class="text-lg font-black text-purple-700 mt-0.5">$0</div>
-            <div class="w-full bg-slate-200 h-1.5 rounded-full mt-1.5 overflow-hidden">
-              <div id="bar-fuel" class="bg-purple-500 h-1.5" style="width:0%"></div>
-            </div>
-            <div id="meta-fuel-txt" class="text-[10px] text-slate-500 mt-0.5">0% de $40.000</div>
-          </div>
-          <div class="bg-emerald-50 border border-emerald-300 rounded-xl p-3">
-            <div class="text-[11px] text-emerald-800 font-bold">GANANCIA LIBRE (60%)</div>
-            <div id="dist-net" class="text-lg font-black text-emerald-800 mt-0.5">$0</div>
-            <div class="text-[10px] text-emerald-700 mt-0.5">Antes de PPM y retiros</div>
-          </div>
+          <div class="bg-sky-50 border border-sky-300 rounded-xl p-3"><div class="text-[11px] text-sky-800 font-bold">VENTA NETA</div><div id="dist-net-sales-card" class="text-lg font-black text-sky-900 mt-0.5">$0</div><div id="dist-iva-payable" class="text-[10px] text-sky-700 mt-0.5">IVA a pagar est.: $0</div></div>
+          <div class="bg-amber-50 border border-amber-300 rounded-xl p-3"><div class="text-[11px] text-amber-800 font-bold">IVA DÉBITO (19%)</div><div id="dist-iva" class="text-lg font-black text-amber-900 mt-0.5">$0</div><div id="dist-iva-credit" class="text-[10px] text-amber-700 mt-0.5">IVA crédito: $0</div></div>
+          <div class="bg-white border border-slate-300 rounded-xl p-3"><div class="text-[11px] text-slate-700 font-bold">MARGEN NETO</div><div id="dist-gross" class="text-lg font-black text-slate-900 mt-0.5">$0</div><div id="dist-gross-raw" class="text-[10px] text-slate-500 mt-0.5">Bruta − Costo: $0</div></div>
+          <div class="bg-white border border-sky-200 rounded-xl p-3"><div class="text-[11px] text-sky-700 font-bold">LUZ Y AGUA (20%)</div><div id="dist-util" class="text-lg font-black text-sky-700 mt-0.5">$0</div><div class="w-full bg-slate-200 h-1.5 rounded-full mt-1.5 overflow-hidden"><div id="bar-util" class="bg-sky-500 h-1.5" style="width:0%"></div></div><div id="meta-util-txt" class="text-[10px] text-slate-500 mt-0.5">0% de $30.000</div></div>
+          <div class="bg-white border border-purple-200 rounded-xl p-3"><div class="text-[11px] text-purple-700 font-bold">PETRÓLEO (20%)</div><div id="dist-fuel" class="text-lg font-black text-purple-700 mt-0.5">$0</div><div class="w-full bg-slate-200 h-1.5 rounded-full mt-1.5 overflow-hidden"><div id="bar-fuel" class="bg-purple-500 h-1.5" style="width:0%"></div></div><div id="meta-fuel-txt" class="text-[10px] text-slate-500 mt-0.5">0% de $40.000</div></div>
+          <div class="bg-emerald-50 border border-emerald-300 rounded-xl p-3"><div class="text-[11px] text-emerald-800 font-bold">GANANCIA LIBRE (60%)</div><div id="dist-net" class="text-lg font-black text-emerald-800 mt-0.5">$0</div><div class="text-[10px] text-emerald-700 mt-0.5">Antes de PPM y retiros</div></div>
         </div>
-
-        <!-- Movimientos de efectivo -->
         <div class="bg-white border-2 border-slate-300 rounded-xl p-3 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="font-bold text-sm text-slate-800">Ingreso / Retiro Manual de Efectivo</h3>
             <div class="flex flex-wrap gap-1.5">
-              <select id="mv-type" class="bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 text-xs font-semibold">
-                <option value="IN">Ingreso (IN)</option>
-                <option value="OUT">Retiro (OUT)</option>
-              </select>
+              <select id="mv-type" class="bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 text-xs font-semibold"><option value="IN">Ingreso (IN)</option><option value="OUT">Retiro (OUT)</option></select>
               <input id="mv-amount" type="number" placeholder="Monto ($)" class="bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 text-xs w-24" />
               <input id="mv-note" placeholder="Motivo" class="bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 text-xs" />
               <button onclick="addMovement()" class="btn-gloss btn-green px-3 py-1 text-xs">Registrar</button>
@@ -410,33 +431,16 @@
           </div>
           <div class="overflow-x-auto max-h-48 overflow-y-auto">
             <table class="w-full text-xs text-left">
-              <thead class="bg-slate-100 text-slate-700 border-b border-slate-300 sticky top-0">
-                <tr><th class="py-1.5 px-2">Hora</th><th class="px-2">Tipo</th><th class="px-2">Motivo</th><th class="px-2 text-right">Monto</th></tr>
-              </thead>
+              <thead class="bg-slate-100 text-slate-700 border-b border-slate-300 sticky top-0"><tr><th class="py-1.5 px-2">Hora</th><th class="px-2">Tipo</th><th class="px-2">Motivo</th><th class="px-2 text-right">Monto</th></tr></thead>
               <tbody id="mv-tbody" class="divide-y divide-slate-200"></tbody>
             </table>
           </div>
         </div>
-
-        <!-- Historial de Ventas -->
         <div class="bg-white border-2 border-slate-300 rounded-xl p-3 space-y-2">
           <h3 class="font-bold text-sm text-slate-800">Historial de Ventas</h3>
           <div class="overflow-x-auto">
             <table class="w-full text-xs text-left">
-              <thead class="bg-slate-100 text-slate-700 border-b border-slate-300">
-                <tr>
-                  <th class="py-2 px-2">ID</th>
-                  <th class="px-2">Fecha</th>
-                  <th class="px-2">Medio</th>
-                  <th class="px-2">Estado</th>
-                  <th class="px-2">Nota</th>
-                  <th class="px-2 text-right">Neta</th>
-                  <th class="px-2 text-right">IVA Déb.</th>
-                  <th class="px-2 text-right">Total</th>
-                  <th class="px-2 text-right">Pagó / Vuelto</th>
-                  <th class="px-2 text-right">Acción</th>
-                </tr>
-              </thead>
+              <thead class="bg-slate-100 text-slate-700 border-b border-slate-300"><tr><th class="py-2 px-2">ID</th><th class="px-2">Fecha</th><th class="px-2">Medio</th><th class="px-2">Estado</th><th class="px-2">Nota</th><th class="px-2 text-right">Neta</th><th class="px-2 text-right">IVA Déb.</th><th class="px-2 text-right">Total</th><th class="px-2 text-right">Pagó / Vuelto</th><th class="px-2 text-right">Acción</th></tr></thead>
               <tbody id="sales-tbody" class="divide-y divide-slate-200"></tbody>
             </table>
           </div>
@@ -458,82 +462,51 @@
     const EMPTY_STATE = {
       meta: { brand: 'OROPEL', currency: 'CLP', ivaRate: 0.19 },
       config: { pctFree: 60, pctUtil: 20, pctFuel: 20, openingCash: 6000, metaLuz: 30000, metaPetroleo: 40000 },
-      families: [],
-      products: [],
-      sales: [],
-      movements: [],
+      families: [], products: [], sales: [], movements: [],
       shift: { open: true, cashier: 'Caja 1', openingCash: 6000 }
     };
 
-    function deepClone(obj) {
-      if (typeof structuredClone === 'function') return structuredClone(obj);
-      return JSON.parse(JSON.stringify(obj));
-    }
-
+    function deepClone(obj) { return typeof structuredClone === 'function' ? structuredClone(obj) : JSON.parse(JSON.stringify(obj)); }
     let state = deepClone(EMPTY_STATE);
-    let activeTab = 'pos';
-    let selectedFamily = 'ALL';
-    let selectedPaymentMethod = 'Efectivo';
-    let cart = [];
-    let keypadBuffer = '';
-    let btCharacteristic = null;
-    let isModalOpen = false;
-    let isSyncing = false;
-    let isDirty = false;
-    let lastSyncedAt = null;
-
+    let activeTab = 'pos', selectedFamily = 'ALL', selectedPaymentMethod = 'Efectivo', cart = [], keypadBuffer = '';
+    let btCharacteristic = null, isModalOpen = false, isSyncing = false, isDirty = false, lastSyncedAt = null;
     const clp = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL');
     const endpoint = () => `${FIREBASE_DB_URL.replace(/\/+$/, '')}/${FIREBASE_ROOT}.json`;
 
     function switchTab(tab) {
       activeTab = tab;
       ['pos', 'products', 'history'].forEach(t => {
-        const sec = document.getElementById('tab-' + t);
+        document.getElementById('tab-' + t)?.classList.toggle('hidden', t !== tab);
         const btn = document.getElementById('tab-btn-' + t);
-        if (sec) sec.classList.toggle('hidden', t !== tab);
         if (btn) btn.className = (t === tab ? 'pos-tab-active' : 'pos-tab-idle') + ' px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border';
       });
       renderAll();
     }
 
     function getDateParts(date = new Date()) {
-      const yyyy = date.getFullYear();
-      const mm = String(date.getMonth() + 1).padStart(2, '0');
-      const dd = String(date.getDate()).padStart(2, '0');
+      const yyyy = date.getFullYear(), mm = String(date.getMonth() + 1).padStart(2, '0'), dd = String(date.getDate()).padStart(2, '0');
       return { isoDate: `${yyyy}-${mm}-${dd}`, monthKey: `${mm}-${yyyy}`, display: date.toLocaleString('es-CL') };
     }
 
     function computeSaleAccounting(total, cost) {
-      const t = Number(total) || 0;
-      const c = Number(cost) || 0;
-      const netSales = Math.round(t / (1 + IVA_RATE));
-      const ivaDebit = t - netSales;
-      const netCost = Math.round(c / (1 + IVA_RATE));
-      const ivaCredit = c - netCost;
-      const ivaPayable = ivaDebit - ivaCredit;
-      const profit = netSales - netCost;
-      const utility = Math.round(profit * 0.20);
-      const fuel = Math.round(profit * 0.20);
-      const net = profit - utility - fuel;
-      return { total: t, cost: c, netSales, netCost, iva: ivaDebit, ivaCredit, ivaPayable, profit, utility, fuel, net };
+      const t = Number(total) || 0, c = Number(cost) || 0;
+      const netSales = Math.round(t / (1 + IVA_RATE)), ivaDebit = t - netSales;
+      const netCost = Math.round(c / (1 + IVA_RATE)), ivaCredit = c - netCost;
+      const profit = netSales - netCost, utility = Math.round(profit * 0.20), fuel = Math.round(profit * 0.20);
+      return { total: t, cost: c, netSales, netCost, iva: ivaDebit, ivaCredit, ivaPayable: ivaDebit - ivaCredit, profit, utility, fuel, net: profit - utility - fuel };
     }
 
     function normalizeSalesArray(arr) {
       if (!Array.isArray(arr)) return [];
       return arr.map(s => {
-        const str = String(s.date || '');
-        const matchMonth = str.match(/(\d{2})[-/](\d{4})/);
-        const matchDay = str.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
-        const monthKey = s.monthKey || (matchMonth ? `${matchMonth[1]}-${matchMonth[2]}` : '');
-        const isoDate = s.isoDate || (matchDay ? `${matchDay[3]}-${matchDay[2]}-${matchDay[1]}` : '');
-        return { ...s, isoDate, monthKey, method: s.method || 'Efectivo', ...computeSaleAccounting(s.total, s.cost) };
+        const str = String(s.date || ''), mMonth = str.match(/(\d{2})[-/](\d{4})/), mDay = str.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
+        return { ...s, isoDate: s.isoDate || (mDay ? `${mDay[3]}-${mDay[2]}-${mDay[1]}` : ''), monthKey: s.monthKey || (mMonth ? `${mMonth[1]}-${mMonth[2]}` : ''), method: s.method || 'Efectivo', ...computeSaleAccounting(s.total, s.cost) };
       });
     }
 
     function saveLocal(markDirty = false) {
       if (markDirty) isDirty = true;
-      const payload = { ...state, _dirty: isDirty, _lastSyncedAt: lastSyncedAt, _savedAt: new Date().toISOString() };
-      localStorage.setItem(LOCAL_KEY, JSON.stringify(payload));
+      localStorage.setItem(LOCAL_KEY, JSON.stringify({ ...state, _dirty: isDirty, _lastSyncedAt: lastSyncedAt, _savedAt: new Date().toISOString() }));
     }
 
     function loadLocal() {
@@ -541,14 +514,8 @@
         const raw = localStorage.getItem(LOCAL_KEY) || localStorage.getItem('oropel_pos_live_v9') || localStorage.getItem('oropel_pos_live_v8');
         if (raw) {
           const parsed = JSON.parse(raw);
-          isDirty = Boolean(parsed._dirty);
-          lastSyncedAt = parsed._lastSyncedAt || null;
-          state = {
-            ...deepClone(EMPTY_STATE),
-            ...parsed,
-            config: { ...EMPTY_STATE.config, ...(parsed.config || {}) },
-            shift: { ...EMPTY_STATE.shift, ...(parsed.shift || {}) }
-          };
+          isDirty = Boolean(parsed._dirty); lastSyncedAt = parsed._lastSyncedAt || null;
+          state = { ...deepClone(EMPTY_STATE), ...parsed, config: { ...EMPTY_STATE.config, ...(parsed.config || {}) }, shift: { ...EMPTY_STATE.shift, ...(parsed.shift || {}) } };
           state.sales = normalizeSalesArray(state.sales);
         }
       } catch (e) {}
@@ -556,168 +523,78 @@
 
     function mergeById(localArr, remoteArr, idKey = 'id') {
       const map = new Map();
-      (Array.isArray(remoteArr) ? remoteArr : []).forEach(item => {
-        if (item && item[idKey] !== undefined) map.set(String(item[idKey]), item);
-      });
-      (Array.isArray(localArr) ? localArr : []).forEach(item => {
-        if (item && item[idKey] !== undefined) map.set(String(item[idKey]), item);
-      });
+      (Array.isArray(remoteArr) ? remoteArr : []).forEach(i => i && i[idKey] !== undefined && map.set(String(i[idKey]), i));
+      (Array.isArray(localArr) ? localArr : []).forEach(i => i && i[idKey] !== undefined && map.set(String(i[idKey]), i));
       return Array.from(map.values());
     }
 
     function updateSyncStatus(msg) {
       const el = document.getElementById('fb-status');
-      if (!el) return;
-      const tag = isDirty ? ' · [PENDIENTE SUBIR]' : '';
-      el.textContent = msg + tag;
+      if (el) el.textContent = msg + (isDirty ? ' · [PENDIENTE SUBIR]' : '');
     }
 
     async function pushState(showToast = false) {
       state.sales = normalizeSalesArray(state.sales);
       saveLocal(true);
-      if (!navigator.onLine) {
-        updateSyncStatus('Sin internet · cambios en cola local');
-        if (showToast) await openSwal({ icon: 'info', title: 'Sin conexión', text: 'Guardado localmente. Subirá al volver internet.' });
-        return;
-      }
+      if (!navigator.onLine) { updateSyncStatus('Sin internet · cambios en cola local'); if (showToast) await openSwal({ icon: 'info', title: 'Sin conexión', text: 'Guardado localmente.' }); return; }
       isSyncing = true;
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 8000);
+      const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 8000);
       try {
         let remote = null;
-        try {
-          const g = await fetch(endpoint(), { signal: ctrl.signal });
-          if (g.ok) remote = await g.json();
-        } catch (_) {}
-
+        try { const g = await fetch(endpoint(), { signal: ctrl.signal }); if (g.ok) remote = await g.json(); } catch (_) {}
         const mergedState = remote && typeof remote === 'object' ? {
-          ...deepClone(EMPTY_STATE),
-          ...remote,
-          ...state,
+          ...deepClone(EMPTY_STATE), ...remote, ...state,
           config: { ...EMPTY_STATE.config, ...(remote.config || {}), ...(state.config || {}) },
           shift: { ...EMPTY_STATE.shift, ...(remote.shift || {}), ...(state.shift || {}) },
-          families: mergeById(state.families, remote.families),
-          products: mergeById(state.products, remote.products),
-          movements: mergeById(state.movements, remote.movements),
+          families: mergeById(state.families, remote.families), products: mergeById(state.products, remote.products), movements: mergeById(state.movements, remote.movements),
           sales: normalizeSalesArray(mergeById(state.sales, remote.sales)).sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0))
         } : state;
-
-        const res = await fetch(endpoint(), {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...mergedState, updatedAt: new Date().toISOString() }),
-          signal: ctrl.signal
-        });
+        const res = await fetch(endpoint(), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...mergedState, updatedAt: new Date().toISOString() }), signal: ctrl.signal });
         if (!res.ok) throw new Error('HTTP ' + res.status);
-        state = mergedState;
-        isDirty = false;
-        lastSyncedAt = new Date().toLocaleTimeString('es-CL');
-        saveLocal(false);
-        renderAll();
-        updateSyncStatus('Firebase sincronizado · ' + lastSyncedAt);
+        state = mergedState; isDirty = false; lastSyncedAt = new Date().toLocaleTimeString('es-CL');
+        saveLocal(false); renderAll(); updateSyncStatus('Firebase sincronizado · ' + lastSyncedAt);
         if (showToast) await openSwal({ icon: 'success', title: 'Guardado en Firebase', timer: 1000, showConfirmButton: false });
       } catch (err) {
-        updateSyncStatus('Pendiente de subir (local) · ' + (err.name === 'AbortError' ? 'timeout' : err.message));
-        if (showToast) await openSwal({ icon: 'warning', title: 'Guardado local', text: 'No se pudo contactar Firebase; tus datos están seguros aquí.' });
-      } finally {
-        clearTimeout(timer);
-        isSyncing = false;
-      }
+        updateSyncStatus('Pendiente de subir (local)');
+      } finally { clearTimeout(timer); isSyncing = false; }
     }
 
     async function pullState(showToast = false) {
-      if (isModalOpen || isSyncing) return;
-      if (!navigator.onLine) {
-        updateSyncStatus('Sin internet (modo local activo)');
-        return;
-      }
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 8000);
+      if (isModalOpen || isSyncing || !navigator.onLine) return;
+      const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 8000);
       try {
         const res = await fetch(endpoint(), { signal: ctrl.signal });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         if (data && typeof data === 'object') {
           const remoteSales = normalizeSalesArray(data.sales);
-          const mergedSales = isDirty
-            ? normalizeSalesArray(mergeById(state.sales, remoteSales)).sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0))
-            : remoteSales;
           state = {
-            ...deepClone(EMPTY_STATE),
-            ...data,
-            config: { ...EMPTY_STATE.config, ...(data.config || {}) },
-            shift: { ...EMPTY_STATE.shift, ...(data.shift || {}) },
-            families: isDirty ? mergeById(state.families, data.families) : (Array.isArray(data.families) ? data.families : state.families),
-            products: isDirty ? mergeById(state.products, data.products) : (Array.isArray(data.products) ? data.products : state.products),
-            movements: isDirty ? mergeById(state.movements, data.movements) : (Array.isArray(data.movements) ? data.movements : state.movements),
-            sales: mergedSales
+            ...deepClone(EMPTY_STATE), ...data,
+            config: { ...EMPTY_STATE.config, ...(data.config || {}) }, shift: { ...EMPTY_STATE.shift, ...(data.shift || {}) },
+            families: isDirty ? mergeById(state.families, data.families) : (data.families || state.families),
+            products: isDirty ? mergeById(state.products, data.products) : (data.products || state.products),
+            movements: isDirty ? mergeById(state.movements, data.movements) : (data.movements || state.movements),
+            sales: isDirty ? normalizeSalesArray(mergeById(state.sales, remoteSales)).sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0)) : remoteSales
           };
-          saveLocal(isDirty);
-          renderAll();
-          updateSyncStatus('Firebase en línea · ' + new Date().toLocaleTimeString('es-CL'));
+          saveLocal(isDirty); renderAll(); updateSyncStatus('Firebase en línea · ' + new Date().toLocaleTimeString('es-CL'));
           if (showToast) await openSwal({ icon: 'success', title: 'Datos actualizados', timer: 1000, showConfirmButton: false });
         }
-      } catch (err) {
-        updateSyncStatus('Sin conexión Firebase (respaldo local)');
-      } finally {
-        clearTimeout(timer);
-      }
+      } catch (_) {} finally { clearTimeout(timer); }
     }
 
     async function openSwal(opts) {
       isModalOpen = true;
-      try {
-        if (typeof Swal === 'undefined' || !Swal.fire) {
-          const msg = (opts.title || '') + (opts.text ? '\n' + opts.text : '');
-          if (opts.showCancelButton) return { isConfirmed: confirm(msg || '¿Confirmar?') };
-          alert(msg || 'Listo');
-          return { isConfirmed: true };
-        }
-        return await Swal.fire({ ...opts });
-      } finally {
-        isModalOpen = false;
-      }
+      try { return typeof Swal !== 'undefined' && Swal.fire ? await Swal.fire(opts) : { isConfirmed: true }; }
+      finally { isModalOpen = false; }
     }
 
-    /* Numeric keypad helpers */
-    function updateKeypadUI() {
-      const el = document.getElementById('keypad-buffer');
-      if (el) el.textContent = keypadBuffer || '—';
-    }
-    function keypadPress(val) {
-      if (keypadBuffer.length > 7) return;
-      keypadBuffer += val;
-      updateKeypadUI();
-    }
-    function keypadClear() {
-      keypadBuffer = '';
-      updateKeypadUI();
-    }
-    function keypadQtyStep(delta) {
-      if (!cart.length) return;
-      const last = cart[cart.length - 1];
-      last.qty = Math.max(1, last.qty + delta);
-      renderCart();
-    }
-    function keypadSetQty() {
-      if (!cart.length || !keypadBuffer) return;
-      const qty = parseInt(keypadBuffer, 10);
-      if (qty > 0) {
-        cart[cart.length - 1].qty = qty;
-        keypadClear();
-        renderCart();
-      }
-    }
-    function voidLastItem() {
-      if (!cart.length) return;
-      cart.pop();
-      renderCart();
-    }
-    function clearCart() {
-      cart = [];
-      keypadClear();
-      renderCart();
-    }
+    function updateKeypadUI() { const el = document.getElementById('keypad-buffer'); if (el) el.textContent = keypadBuffer || '—'; }
+    function keypadPress(v) { if (keypadBuffer.length <= 7) { keypadBuffer += v; updateKeypadUI(); } }
+    function keypadClear() { keypadBuffer = ''; updateKeypadUI(); }
+    function keypadQtyStep(d) { if (cart.length) { cart[cart.length - 1].qty = Math.max(1, cart[cart.length - 1].qty + d); renderCart(); } }
+    function keypadSetQty() { if (cart.length && keypadBuffer) { const q = parseInt(keypadBuffer, 10); if (q > 0) { cart[cart.length - 1].qty = q; keypadClear(); renderCart(); } } }
+    function voidLastItem() { if (cart.length) { cart.pop(); renderCart(); } }
+    function clearCart() { cart = []; keypadClear(); renderCart(); }
 
     function setPaymentMethod(method) {
       selectedPaymentMethod = method;
@@ -725,25 +602,17 @@
       ['Efectivo', 'Débito', 'Transferencia'].forEach(m => {
         const key = m.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         const btn = document.getElementById('pay-method-' + key);
-        if (!btn) return;
-        const active = m === method;
-        btn.className = active
-          ? 'btn-gloss btn-blue py-2.5 px-2 text-xs uppercase ring-2 ring-sky-900'
-          : 'btn-gloss btn-gray py-2.5 px-2 text-xs uppercase';
+        if (btn) btn.className = (m === method ? 'btn-gloss btn-blue ring-2 ring-sky-900' : 'btn-gloss btn-gray') + ' py-2.5 px-2 text-xs uppercase';
       });
     }
 
-    function getProductHotkey(product, index) {
-      if (product.key) return String(product.key).toUpperCase();
-      return HOTKEY_SLOTS[index] || '';
-    }
+    function getProductHotkey(product, index) { return product.key ? String(product.key).toUpperCase() : (HOTKEY_SLOTS[index] || ''); }
 
     function addToCart(id) {
       const p = (state.products || []).find(x => String(x.id) === String(id));
       if (!p) return;
       const ex = cart.find(c => String(c.id) === String(id));
-      if (ex) ex.qty += 1;
-      else cart.push({ id: p.id, name: p.name, price: p.price, cost: p.cost, qty: 1 });
+      if (ex) ex.qty += 1; else cart.push({ id: p.id, name: p.name, price: p.price, cost: p.cost, qty: 1 });
       const card = document.querySelector(`[data-prod-id="${id}"]`);
       if (card) { card.classList.add('is-pressed'); setTimeout(() => card.classList.remove('is-pressed'), 140); }
       renderCart();
@@ -751,637 +620,244 @@
 
     function renderCart() {
       const el = document.getElementById('cart-items');
-      const total = cart.reduce((s, c) => s + c.price * c.qty, 0);
-      const itemCount = cart.reduce((s, c) => s + c.qty, 0);
-      el.innerHTML = cart.map((c, i) => `
-        <div class="flex justify-between items-center py-1 px-1 hover:bg-slate-50">
-          <div class="truncate pr-2">
-            <span class="font-bold text-sky-800">${c.qty}x</span> ${c.name}
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <span class="font-bold">${clp(c.price * c.qty)}</span>
-            <button onclick="cart.splice(${i},1);renderCart()" class="text-rose-600 font-bold px-1">✕</button>
-          </div>
-        </div>
-      `).join('') || '<p class="text-slate-400 text-center py-6">Ticket vacío</p>';
-
+      const total = cart.reduce((s, c) => s + c.price * c.qty, 0), itemCount = cart.reduce((s, c) => s + c.qty, 0);
+      el.innerHTML = cart.map((c, i) => `<div class="flex justify-between items-center py-1 px-1 hover:bg-slate-50"><div class="truncate pr-2"><span class="font-bold text-sky-800">${c.qty}x</span> ${c.name}</div><div class="flex items-center gap-1.5 shrink-0"><span class="font-bold">${clp(c.price * c.qty)}</span><button onclick="cart.splice(${i},1);renderCart()" class="text-rose-600 font-bold px-1">✕</button></div></div>`).join('') || '<p class="text-slate-400 text-center py-6">Ticket vacío</p>';
       const acc = computeSaleAccounting(total, 0);
-      document.getElementById('cart-net').textContent = clp(acc.netSales);
-      document.getElementById('cart-iva').textContent = clp(acc.iva);
-      document.getElementById('cart-total').textContent = clp(total);
-      document.getElementById('lcd-total').textContent = clp(total);
+      document.getElementById('cart-net').textContent = clp(acc.netSales); document.getElementById('cart-iva').textContent = clp(acc.iva);
+      document.getElementById('cart-total').textContent = clp(total); document.getElementById('lcd-total').textContent = clp(total);
       document.getElementById('lcd-items-count').textContent = `${itemCount} ${itemCount === 1 ? 'ítem' : 'ítems'}`;
     }
 
     function calcChangeBreakdownCLP(amount) {
-      let rem = Math.max(0, Math.round(amount));
-      const denoms = [20000, 10000, 5000, 2000, 1000, 500, 100, 50, 10];
-      const parts = [];
-      for (const d of denoms) {
-        const count = Math.floor(rem / d);
-        if (count > 0) { parts.push(`${count}x ${clp(d)}`); rem -= count * d; }
-      }
+      let rem = Math.max(0, Math.round(amount)); const parts = [];
+      for (const d of [20000, 10000, 5000, 2000, 1000, 500, 100, 50, 10]) { const n = Math.floor(rem / d); if (n > 0) { parts.push(`${n}x ${clp(d)}`); rem -= n * d; } }
       return parts.join(' · ') || 'Sin vuelto';
     }
-
-    function setPayAmount(val, total) {
-      const inp = document.getElementById('pay-amount');
-      if (!inp) return;
-      inp.value = val;
-      updateChangePreview(total);
-    }
-
+    function setPayAmount(val, total) { const inp = document.getElementById('pay-amount'); if (inp) { inp.value = val; updateChangePreview(total); } }
     function updateChangePreview(total) {
-      const paid = Number(document.getElementById('pay-amount')?.value) || 0;
-      const diff = paid - total;
-      const box = document.getElementById('change-preview');
+      const paid = Number(document.getElementById('pay-amount')?.value) || 0, diff = paid - total, box = document.getElementById('change-preview');
       if (!box) return;
-      if (diff >= 0) {
-        box.className = 'p-3 rounded-lg bg-emerald-50 border border-emerald-400 text-center';
-        box.innerHTML = `<div class="text-xs text-emerald-800 font-bold">VUELTO</div><div class="text-2xl font-black text-emerald-700">${clp(diff)}</div><div class="text-[11px] text-emerald-700">${calcChangeBreakdownCLP(diff)}</div>`;
-      } else {
-        box.className = 'p-3 rounded-lg bg-rose-50 border border-rose-400 text-center';
-        box.innerHTML = `<div class="text-xs text-rose-700 font-bold">FALTA DINERO</div><div class="text-2xl font-black text-rose-700">${clp(Math.abs(diff))}</div>`;
-      }
+      box.className = diff >= 0 ? 'p-3 rounded-lg bg-emerald-50 border border-emerald-400 text-center' : 'p-3 rounded-lg bg-rose-50 border border-rose-400 text-center';
+      box.innerHTML = diff >= 0 ? `<div class="text-xs text-emerald-800 font-bold">VUELTO</div><div class="text-2xl font-black text-emerald-700">${clp(diff)}</div><div class="text-[11px] text-emerald-700">${calcChangeBreakdownCLP(diff)}</div>` : `<div class="text-xs text-rose-700 font-bold">FALTA DINERO</div><div class="text-2xl font-black text-rose-700">${clp(Math.abs(diff))}</div>`;
     }
 
     async function cobrarTicket() {
       if (!cart.length) return;
-      const total = cart.reduce((s, c) => s + c.price * c.qty, 0);
-      const cost = cart.reduce((s, c) => s + (c.cost || 0) * c.qty, 0);
-      const itemsSnapshot = cart.map(c => ({ ...c }));
+      const total = cart.reduce((s, c) => s + c.price * c.qty, 0), cost = cart.reduce((s, c) => s + (c.cost || 0) * c.qty, 0), itemsSnapshot = cart.map(c => ({ ...c }));
       let paidAmount = total;
-
       if (selectedPaymentMethod === 'Efectivo') {
         const prefill = keypadBuffer && Number(keypadBuffer) >= total ? Number(keypadBuffer) : total;
-        const quickBills = [total, 1000, 2000, 5000, 10000, 20000, 50000]
-          .filter((v, i, arr) => v >= total && arr.indexOf(v) === i).slice(0, 6);
+        const quickBills = [total, 1000, 2000, 5000, 10000, 20000, 50000].filter((v, i, a) => v >= total && a.indexOf(v) === i).slice(0, 6);
         const r = await openSwal({
           title: `Cobrar ${clp(total)} (Efectivo)`,
-          html: `
-            <div class="space-y-3 text-sm">
-              <div class="flex flex-wrap gap-1.5 justify-center">
-                ${quickBills.map(b => `<button type="button" onclick="setPayAmount(${b}, ${total})" class="px-2.5 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-xs font-bold">${b === total ? 'Exacto' : clp(b)}</button>`).join('')}
-              </div>
-              <input id="pay-amount" type="number" inputmode="numeric" value="${prefill}" oninput="updateChangePreview(${total})" class="swal2-input m-0 w-full text-center text-lg font-bold" />
-              <div id="change-preview" class="p-3 rounded-lg bg-emerald-50 border border-emerald-400 text-center">
-                <div class="text-xs text-emerald-800 font-bold">VUELTO</div>
-                <div class="text-2xl font-black text-emerald-700">${clp(prefill - total)}</div>
-              </div>
-            </div>
-          `,
-          showCancelButton: true,
-          confirmButtonText: 'Confirmar Cobro',
-          cancelButtonText: 'Cancelar',
-          confirmButtonColor: '#16a34a',
-          preConfirm: () => {
-            const val = Number(document.getElementById('pay-amount').value) || 0;
-            if (val < total) { Swal.showValidationMessage(`Debe ser al menos ${clp(total)}`); return false; }
-            return val;
-          }
+          html: `<div class="space-y-3 text-sm"><div class="flex flex-wrap gap-1.5 justify-center">${quickBills.map(b => `<button type="button" onclick="setPayAmount(${b}, ${total})" class="px-2.5 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-xs font-bold">${b === total ? 'Exacto' : clp(b)}</button>`).join('')}</div><input id="pay-amount" type="number" inputmode="numeric" value="${prefill}" oninput="updateChangePreview(${total})" class="swal2-input m-0 w-full text-center text-lg font-bold" /><div id="change-preview" class="p-3 rounded-lg bg-emerald-50 border border-emerald-400 text-center"><div class="text-xs text-emerald-800 font-bold">VUELTO</div><div class="text-2xl font-black text-emerald-700">${clp(prefill - total)}</div></div></div>`,
+          showCancelButton: true, confirmButtonText: 'Confirmar Cobro', cancelButtonText: 'Cancelar', confirmButtonColor: '#16a34a',
+          preConfirm: () => { const v = Number(document.getElementById('pay-amount').value) || 0; if (v < total) { Swal.showValidationMessage(`Debe ser al menos ${clp(total)}`); return false; } return v; }
         });
         if (!r.isConfirmed) return;
         paidAmount = r.value;
       }
-
-      const changeAmount = selectedPaymentMethod === 'Efectivo' ? (paidAmount - total) : 0;
-      const acc = computeSaleAccounting(total, cost);
-      const parts = getDateParts(new Date());
-      const sale = {
-        id: Math.floor(100000 + Math.random() * 900000),
-        date: parts.display,
-        isoDate: parts.isoDate,
-        monthKey: parts.monthKey,
-        cashier: 'Caja 1',
-        method: selectedPaymentMethod,
-        status: 'ACTIVA',
-        paidAmount,
-        changeAmount,
-        items: itemsSnapshot,
-        ...acc,
-        note: itemsSnapshot.map(c => `${c.qty}x ${c.name}`).join(' | ')
-      };
-
+      const changeAmount = selectedPaymentMethod === 'Efectivo' ? (paidAmount - total) : 0, acc = computeSaleAccounting(total, cost), parts = getDateParts(new Date());
+      const sale = { id: Math.floor(100000 + Math.random() * 900000), date: parts.display, isoDate: parts.isoDate, monthKey: parts.monthKey, cashier: 'Caja 1', method: selectedPaymentMethod, status: 'ACTIVA', paidAmount, changeAmount, items: itemsSnapshot, ...acc, note: itemsSnapshot.map(c => `${c.qty}x ${c.name}`).join(' | ') };
       state.sales.unshift(sale);
-      itemsSnapshot.forEach(c => {
-        const p = state.products.find(x => String(x.id) === String(c.id));
-        if (p) p.stock = Math.max(0, (Number(p.stock) || 0) - c.qty);
-      });
-      cart = [];
-      keypadClear();
-      saveLocal(true);
-      renderAll();
-      pushState(false);
-
-      await openSwal({
-        icon: 'success',
-        title: `Cobro registrado (${selectedPaymentMethod})`,
-        html: `<div class="text-sm">Total: <b>${clp(total)}</b><br/>Pagó con: <b>${clp(paidAmount)}</b><br/><div class="text-xl text-emerald-700 font-black mt-1">Vuelto: ${clp(changeAmount)}</div></div>`,
-        timer: 2200,
-        confirmButtonText: 'Listo'
-      });
-
+      itemsSnapshot.forEach(c => { const p = state.products.find(x => String(x.id) === String(c.id)); if (p) p.stock = Math.max(0, (Number(p.stock) || 0) - c.qty); });
+      cart = []; keypadClear(); saveLocal(true); renderAll(); pushState(false);
+      await openSwal({ icon: 'success', title: `Cobro registrado (${selectedPaymentMethod})`, html: `<div class="text-sm">Total: <b>${clp(total)}</b><br/>Pagó con: <b>${clp(paidAmount)}</b><br/><div class="text-xl text-emerald-700 font-black mt-1">Vuelto: ${clp(changeAmount)}</div></div>`, timer: 2200, confirmButtonText: 'Listo' });
       if (document.getElementById('auto-print-bt').checked) await printSaleTicket(sale);
     }
 
     async function editOpeningCashModal() {
       const current = Number(state.shift?.openingCash ?? state.config?.openingCash ?? 6000);
-      const res = await openSwal({
-        title: 'Fondo Inicial de Caja',
-        html: `<input id="open-cash-input" type="number" class="swal2-input" value="${current}" />`,
-        showCancelButton: true,
-        confirmButtonText: 'Guardar Fondo',
-        preConfirm: () => Number(document.getElementById('open-cash-input').value) || 0
-      });
+      const res = await openSwal({ title: 'Fondo Inicial de Caja', html: `<input id="open-cash-input" type="number" class="swal2-input" value="${current}" />`, showCancelButton: true, confirmButtonText: 'Guardar Fondo', preConfirm: () => Number(document.getElementById('open-cash-input').value) || 0 });
       if (!res.isConfirmed) return;
-      state.shift = { ...(state.shift || {}), openingCash: res.value };
-      state.config = { ...(state.config || {}), openingCash: res.value };
-      saveLocal(true);
-      renderAll();
-      pushState(true);
+      state.shift = { ...(state.shift || {}), openingCash: res.value }; state.config = { ...(state.config || {}), openingCash: res.value };
+      saveLocal(true); renderAll(); pushState(true);
     }
 
     async function openAddFamilyModal() {
-      const r = await openSwal({
-        title: 'Nueva Familia',
-        html: `<input id="fam-name" class="swal2-input" placeholder="Nombre (ej: Helados)" /><input id="fam-icon" class="swal2-input" placeholder="Emoji" value="🍨" />`,
-        showCancelButton: true, confirmButtonText: 'Crear'
-      });
+      const r = await openSwal({ title: 'Nueva Familia', html: `<input id="fam-name" class="swal2-input" placeholder="Nombre" /><input id="fam-icon" class="swal2-input" value="🍨" />`, showCancelButton: true, confirmButtonText: 'Crear' });
       if (!r.isConfirmed) return;
-      const name = document.getElementById('fam-name').value.trim();
-      const icon = document.getElementById('fam-icon').value.trim() || '📦';
+      const name = document.getElementById('fam-name').value.trim(), icon = document.getElementById('fam-icon').value.trim() || '📦';
       if (!name) return;
-      state.families.push({ id: 'fam_' + Date.now(), name, icon });
-      saveLocal(true);
-      renderAll();
-      pushState(true);
+      state.families.push({ id: 'fam_' + Date.now(), name, icon }); saveLocal(true); renderAll(); pushState(true);
     }
 
     async function deleteFamily(id) {
       const r = await openSwal({ icon: 'warning', title: '¿Eliminar familia?', showCancelButton: true, confirmButtonText: 'Eliminar' });
       if (!r.isConfirmed) return;
-      state.families = (state.families || []).filter(f => f.id !== id);
-      if (selectedFamily === id) selectedFamily = 'ALL';
-      saveLocal(true);
-      renderAll();
-      pushState(true);
+      state.families = (state.families || []).filter(f => f.id !== id); if (selectedFamily === id) selectedFamily = 'ALL';
+      saveLocal(true); renderAll(); pushState(true);
     }
 
     async function openAddProductModal() {
       const opts = (state.families || []).map(f => `<option value="${f.id}">${f.icon || ''} ${f.name}</option>`).join('');
-      const nextSlot = HOTKEY_SLOTS[state.products.length] || '';
-      const r = await openSwal({
-        title: 'Nuevo Producto',
-        html: `
-          <div class="space-y-2 text-left text-sm">
-            <input id="p-name" class="swal2-input m-0 w-full" placeholder="Nombre producto" />
-            <select id="p-fam" class="swal2-select m-0 w-full">${opts}</select>
-            <input id="p-price" type="number" class="swal2-input m-0 w-full" placeholder="Precio venta IVA incl. ($)" />
-            <input id="p-cost" type="number" class="swal2-input m-0 w-full" placeholder="Costo unitario IVA incl. ($)" />
-            <input id="p-stock" type="number" class="swal2-input m-0 w-full" placeholder="Stock inicial" value="20" />
-            <input id="p-key" class="swal2-input m-0 w-full" maxlength="2" value="${nextSlot}" placeholder="Tecla rápida" />
-          </div>
-        `,
-        showCancelButton: true, confirmButtonText: 'Guardar'
-      });
+      const r = await openSwal({ title: 'Nuevo Producto', html: `<div class="space-y-2 text-left text-sm"><input id="p-name" class="swal2-input m-0 w-full" placeholder="Nombre" /><select id="p-fam" class="swal2-select m-0 w-full">${opts}</select><input id="p-price" type="number" class="swal2-input m-0 w-full" placeholder="Precio venta" /><input id="p-cost" type="number" class="swal2-input m-0 w-full" placeholder="Costo unitario" /><input id="p-stock" type="number" class="swal2-input m-0 w-full" value="20" /><input id="p-key" class="swal2-input m-0 w-full" maxlength="2" value="${HOTKEY_SLOTS[state.products.length] || ''}" /></div>`, showCancelButton: true, confirmButtonText: 'Guardar' });
       if (!r.isConfirmed) return;
-      const name = document.getElementById('p-name').value.trim();
-      const familyId = document.getElementById('p-fam').value;
-      const price = Number(document.getElementById('p-price').value) || 0;
-      const cost = Number(document.getElementById('p-cost').value) || 0;
-      const stock = Number(document.getElementById('p-stock').value) || 0;
-      const key = document.getElementById('p-key').value.trim().toUpperCase();
+      const name = document.getElementById('p-name').value.trim(), price = Number(document.getElementById('p-price').value) || 0;
       if (!name || price <= 0) return;
-      state.products.push({ id: 'p_' + Date.now(), key, name, familyId, price, cost, stock });
-      saveLocal(true);
-      renderAll();
-      pushState(true);
+      state.products.push({ id: 'p_' + Date.now(), key: document.getElementById('p-key').value.trim().toUpperCase(), name, familyId: document.getElementById('p-fam').value, price, cost: Number(document.getElementById('p-cost').value) || 0, stock: Number(document.getElementById('p-stock').value) || 0 });
+      saveLocal(true); renderAll(); pushState(true);
     }
 
     async function openEditProductModal(id) {
-      const p = (state.products || []).find(x => String(x.id) === String(id));
-      if (!p) return;
+      const p = (state.products || []).find(x => String(x.id) === String(id)); if (!p) return;
       const opts = (state.families || []).map(f => `<option value="${f.id}" ${f.id === p.familyId ? 'selected' : ''}>${f.icon || ''} ${f.name}</option>`).join('');
-      const r = await openSwal({
-        title: 'Editar Producto',
-        showDenyButton: true, denyButtonText: 'Eliminar',
-        showCancelButton: true, confirmButtonText: 'Guardar',
-        html: `
-          <div class="space-y-2 text-left text-sm">
-            <input id="ep-name" class="swal2-input m-0 w-full" value="${p.name}" placeholder="Nombre" />
-            <select id="ep-fam" class="swal2-select m-0 w-full">${opts}</select>
-            <input id="ep-price" type="number" class="swal2-input m-0 w-full" value="${p.price}" placeholder="Precio venta" />
-            <input id="ep-cost" type="number" class="swal2-input m-0 w-full" value="${p.cost || 0}" placeholder="Costo unitario" />
-            <input id="ep-stock" type="number" class="swal2-input m-0 w-full" value="${p.stock || 0}" placeholder="Stock" />
-            <input id="ep-key" class="swal2-input m-0 w-full" maxlength="2" value="${p.key || ''}" placeholder="Tecla rápida" />
-          </div>
-        `
-      });
-      if (r.isDenied) {
-        state.products = state.products.filter(x => String(x.id) !== String(id));
-        saveLocal(true);
-        renderAll();
-        pushState(true);
-        return;
-      }
+      const r = await openSwal({ title: 'Editar Producto', showDenyButton: true, denyButtonText: 'Eliminar', showCancelButton: true, confirmButtonText: 'Guardar', html: `<div class="space-y-2 text-left text-sm"><input id="ep-name" class="swal2-input m-0 w-full" value="${p.name}" /><select id="ep-fam" class="swal2-select m-0 w-full">${opts}</select><input id="ep-price" type="number" class="swal2-input m-0 w-full" value="${p.price}" /><input id="ep-cost" type="number" class="swal2-input m-0 w-full" value="${p.cost || 0}" /><input id="ep-stock" type="number" class="swal2-input m-0 w-full" value="${p.stock || 0}" /><input id="ep-key" class="swal2-input m-0 w-full" maxlength="2" value="${p.key || ''}" /></div>` });
+      if (r.isDenied) { state.products = state.products.filter(x => String(x.id) !== String(id)); saveLocal(true); renderAll(); pushState(true); return; }
       if (!r.isConfirmed) return;
-      p.name = document.getElementById('ep-name').value.trim() || p.name;
-      p.familyId = document.getElementById('ep-fam').value;
-      p.price = Number(document.getElementById('ep-price').value) || p.price;
-      p.cost = Number(document.getElementById('ep-cost').value) || 0;
-      p.stock = Math.max(0, Number(document.getElementById('ep-stock').value) || 0);
-      p.key = document.getElementById('ep-key').value.trim().toUpperCase();
-      saveLocal(true);
-      renderAll();
-      pushState(true);
+      p.name = document.getElementById('ep-name').value.trim() || p.name; p.familyId = document.getElementById('ep-fam').value;
+      p.price = Number(document.getElementById('ep-price').value) || p.price; p.cost = Number(document.getElementById('ep-cost').value) || 0;
+      p.stock = Math.max(0, Number(document.getElementById('ep-stock').value) || 0); p.key = document.getElementById('ep-key').value.trim().toUpperCase();
+      saveLocal(true); renderAll(); pushState(true);
     }
 
     async function toggleVoid(id) {
-      const s = (state.sales || []).find(x => String(x.id) === String(id));
-      if (!s) return;
+      const s = (state.sales || []).find(x => String(x.id) === String(id)); if (!s) return;
       const nextStatus = s.status === 'ANULADA' ? 'ACTIVA' : 'ANULADA';
-      const r = await openSwal({
-        icon: 'warning',
-        title: nextStatus === 'ANULADA' ? `¿Anular Ticket #${s.id}?` : `¿Reactivar Ticket #${s.id}?`,
-        showCancelButton: true, confirmButtonText: 'Confirmar'
-      });
+      const r = await openSwal({ icon: 'warning', title: `${nextStatus === 'ANULADA' ? 'Anular' : 'Reactivar'} Ticket #${s.id}?`, showCancelButton: true, confirmButtonText: 'Confirmar' });
       if (!r.isConfirmed) return;
       const delta = nextStatus === 'ANULADA' ? 1 : -1;
-      if (Array.isArray(s.items)) {
-        s.items.forEach(c => {
-          const p = state.products.find(x => String(x.id) === String(c.id));
-          if (p) p.stock = Math.max(0, (Number(p.stock) || 0) + (c.qty * delta));
-        });
-      }
-      s.status = nextStatus;
-      saveLocal(true);
-      renderAll();
-      pushState(false);
+      if (Array.isArray(s.items)) s.items.forEach(c => { const p = state.products.find(x => String(x.id) === String(c.id)); if (p) p.stock = Math.max(0, (Number(p.stock) || 0) + c.qty * delta); });
+      s.status = nextStatus; saveLocal(true); renderAll(); pushState(false);
     }
 
     async function addMovement() {
-      const type = document.getElementById('mv-type').value;
-      const amount = Number(document.getElementById('mv-amount').value) || 0;
+      const type = document.getElementById('mv-type').value, amount = Number(document.getElementById('mv-amount').value) || 0;
       const note = document.getElementById('mv-note').value.trim() || (type === 'IN' ? 'Ingreso' : 'Retiro');
       if (amount <= 0) return;
       state.movements.unshift({ id: 'mv_' + Date.now(), time: new Date().toLocaleTimeString('es-CL'), cashier: 'Caja 1', type, note, amount });
-      document.getElementById('mv-amount').value = '';
-      document.getElementById('mv-note').value = '';
-      saveLocal(true);
-      renderAll();
-      pushState(false);
+      document.getElementById('mv-amount').value = ''; document.getElementById('mv-note').value = '';
+      saveLocal(true); renderAll(); pushState(false);
     }
 
     async function cerrarCajaModal() {
       const cashSales = (state.sales || []).filter(s => s.status !== 'ANULADA' && (s.method || 'Efectivo') === 'Efectivo').reduce((a, b) => a + (Number(b.total) || 0), 0);
       const movIn = (state.movements || []).filter(m => m.type === 'IN').reduce((a, b) => a + (Number(b.amount) || 0), 0);
       const movOut = (state.movements || []).filter(m => m.type === 'OUT').reduce((a, b) => a + (Number(b.amount) || 0), 0);
-      const opening = Number(state.shift?.openingCash ?? state.config?.openingCash ?? 6000);
-      const expected = opening + cashSales + movIn - movOut;
-      const r = await openSwal({
-        title: 'Cerrar Caja (Efectivo)',
-        html: `<p class="text-sm">Esperado en cajón: <b>${clp(expected)}</b></p><input id="close-cash" type="number" class="swal2-input" value="${expected}" />`,
-        showCancelButton: true, confirmButtonText: 'Registrar Cierre'
-      });
+      const expected = Number(state.shift?.openingCash ?? state.config?.openingCash ?? 6000) + cashSales + movIn - movOut;
+      const r = await openSwal({ title: 'Cerrar Caja (Efectivo)', html: `<p class="text-sm">Esperado en cajón: <b>${clp(expected)}</b></p><input id="close-cash" type="number" class="swal2-input" value="${expected}" />`, showCancelButton: true, confirmButtonText: 'Registrar Cierre' });
       if (!r.isConfirmed) return;
       const counted = Number(document.getElementById('close-cash').value) || 0;
-      state.movements.unshift({
-        id: 'mv_' + Date.now(), time: new Date().toLocaleTimeString('es-CL'), cashier: 'Caja 1', type: 'OUT',
-        note: `Cierre caja (contado ${clp(counted)}, diff ${clp(counted - expected)})`, amount: counted
-      });
-      saveLocal(true);
-      renderAll();
-      pushState(true);
+      state.movements.unshift({ id: 'mv_' + Date.now(), time: new Date().toLocaleTimeString('es-CL'), cashier: 'Caja 1', type: 'OUT', note: `Cierre caja (contado ${clp(counted)}, diff ${clp(counted - expected)})`, amount: counted });
+      saveLocal(true); renderAll(); pushState(true);
     }
 
     async function connectBluetoothPrinter() {
-      if (!navigator.bluetooth) return openSwal({ icon: 'info', title: 'Web Bluetooth no disponible', text: 'Usa Chrome/Edge en Android o PC.' });
+      if (!navigator.bluetooth) return openSwal({ icon: 'info', title: 'Web Bluetooth no disponible' });
       try {
-        const device = await navigator.bluetooth.requestDevice({
-          acceptAllDevices: true,
-          optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '49535343-fe7d-4ae5-8fa9-9fafd205e455']
-        });
+        const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '49535343-fe7d-4ae5-8fa9-9fafd205e455'] });
         const server = await device.gatt.connect();
-        const services = await server.getPrimaryServices();
-        for (const srv of services) {
-          const chars = await srv.getCharacteristics();
-          const writable = chars.find(c => c.properties.write || c.properties.writeWithoutResponse);
-          if (writable) { btCharacteristic = writable; break; }
+        for (const srv of await server.getPrimaryServices()) {
+          const ch = (await srv.getCharacteristics()).find(c => c.properties.write || c.properties.writeWithoutResponse);
+          if (ch) { btCharacteristic = ch; break; }
         }
-        if (btCharacteristic) {
-          document.getElementById('bt-btn').textContent = 'BT OK';
-          await openSwal({ icon: 'success', title: 'Impresora conectada', text: device.name || '58mm' });
-        }
-      } catch (err) {
-        await openSwal({ icon: 'error', title: 'Error Bluetooth', text: err.message });
-      }
+        if (btCharacteristic) { document.getElementById('bt-btn').textContent = 'BT OK'; await openSwal({ icon: 'success', title: 'Impresora conectada', text: device.name || '58mm' }); }
+      } catch (err) { await openSwal({ icon: 'error', title: 'Error Bluetooth', text: err.message }); }
     }
 
     function buildEscPos58mm(sale) {
-      const enc = new TextEncoder();
-      const acc = computeSaleAccounting(sale.total, sale.cost);
-      const paid = Number(sale.paidAmount) || acc.total;
-      const change = Number(sale.changeAmount) || Math.max(0, paid - acc.total);
-      return enc.encode([
-        '\x1b\x40', '\x1b\x61\x01', 'OROPEL\n', 'Ticket #' + sale.id + '\n', sale.date + '\n',
-        'Medio: ' + (sale.method || 'Efectivo') + '\n', '--------------------------------\n', '\x1b\x61\x00',
-        (sale.note || 'Venta POS') + '\n', '--------------------------------\n',
-        'Neto: ' + clp(acc.netSales) + '\n', 'IVA 19%: ' + clp(acc.iva) + '\n', 'TOTAL: ' + clp(acc.total) + '\n',
-        'PAGO CON: ' + clp(paid) + '\n', 'VUELTO: ' + clp(change) + '\n', 'Gracias por su compra!\n\n\n'
-      ].join(''));
+      const acc = computeSaleAccounting(sale.total, sale.cost), paid = Number(sale.paidAmount) || acc.total, change = Number(sale.changeAmount) || Math.max(0, paid - acc.total);
+      return new TextEncoder().encode(['\x1b\x40', '\x1b\x61\x01', 'OROPEL\n', 'Ticket #' + sale.id + '\n', sale.date + '\n', 'Medio: ' + (sale.method || 'Efectivo') + '\n', '--------------------------------\n', '\x1b\x61\x00', (sale.note || 'Venta POS') + '\n', '--------------------------------\n', 'Neto: ' + clp(acc.netSales) + '\n', 'IVA 19%: ' + clp(acc.iva) + '\n', 'TOTAL: ' + clp(acc.total) + '\n', 'PAGO CON: ' + clp(paid) + '\n', 'VUELTO: ' + clp(change) + '\n\n\n'].join(''));
     }
 
     async function printSaleTicket(sale) {
       if (!sale) return;
-      const acc = computeSaleAccounting(sale.total, sale.cost);
-      const paid = Number(sale.paidAmount) || acc.total;
-      const change = Number(sale.changeAmount) || Math.max(0, paid - acc.total);
+      const acc = computeSaleAccounting(sale.total, sale.cost), paid = Number(sale.paidAmount) || acc.total, change = Number(sale.changeAmount) || Math.max(0, paid - acc.total);
       if (btCharacteristic) {
         try {
           const data = buildEscPos58mm(sale);
-          for (let i = 0; i < data.length; i += 180) {
-            const chunk = data.slice(i, i + 180);
-            if (btCharacteristic.properties.writeWithoutResponse) await btCharacteristic.writeValueWithoutResponse(chunk);
-            else await btCharacteristic.writeValue(chunk);
-          }
+          for (let i = 0; i < data.length; i += 180) { const ch = data.slice(i, i + 180); if (btCharacteristic.properties.writeWithoutResponse) await btCharacteristic.writeValueWithoutResponse(ch); else await btCharacteristic.writeValue(ch); }
           return;
         } catch (e) { btCharacteristic = null; }
       }
       const area = document.getElementById('ticket-print-area');
-      area.innerHTML = `
-        <div style="text-align:center;font-weight:bold;">OROPEL</div>
-        <div style="text-align:center;">Ticket #${sale.id}</div>
-        <div style="text-align:center;">${sale.date}</div>
-        <div style="text-align:center;">Medio: ${sale.method || 'Efectivo'}</div>
-        <hr/>
-        <div>${(sale.note || 'Venta POS').replace(/\|/g, '<br/>')}</div>
-        <hr/>
-        <div style="display:flex;justify-content:space-between;font-size:10px;"><span>Neto</span><span>${clp(acc.netSales)}</span></div>
-        <div style="display:flex;justify-content:space-between;font-size:10px;"><span>IVA (19% incl.)</span><span>${clp(acc.iva)}</span></div>
-        <div style="display:flex;justify-content:space-between;font-weight:bold;"><span>TOTAL</span><span>${clp(acc.total)}</span></div>
-        <div style="display:flex;justify-content:space-between;font-size:10px;margin-top:2px;"><span>Paga con</span><span>${clp(paid)}</span></div>
-        <div style="display:flex;justify-content:space-between;font-weight:bold;"><span>VUELTO</span><span>${clp(change)}</span></div>
-      `;
-      area.classList.remove('hidden');
-      window.print();
-      setTimeout(() => area.classList.add('hidden'), 600);
+      area.innerHTML = `<div style="text-align:center;font-weight:bold;">OROPEL</div><div style="text-align:center;">Ticket #${sale.id}</div><div style="text-align:center;">${sale.date}</div><hr/><div>${(sale.note || 'Venta POS').replace(/\|/g, '<br/>')}</div><hr/><div style="display:flex;justify-content:space-between;font-weight:bold;"><span>TOTAL</span><span>${clp(acc.total)}</span></div><div style="display:flex;justify-content:space-between;"><span>Paga con</span><span>${clp(paid)}</span></div><div style="display:flex;justify-content:space-between;font-weight:bold;"><span>VUELTO</span><span>${clp(change)}</span></div>`;
+      area.classList.remove('hidden'); window.print(); setTimeout(() => area.classList.add('hidden'), 600);
     }
 
-    function printLastSale() {
-      if (state.sales?.length) printSaleTicket(state.sales[0]);
-    }
+    function printLastSale() { if (state.sales?.length) printSaleTicket(state.sales[0]); }
 
     function exportCSV() {
       const header = ['ID','Fecha','Medio','Estado','TotalBruto','PagoCon','Vuelto','VentaNeta','IVADebito','CostoBruto','CostoNeto','IVACredito','IVAPagar','MargenNeto','Luz20','Petroleo20','Libre60','Nota'];
-      const rows = (state.sales || []).map(s => {
-        const acc = computeSaleAccounting(s.total, s.cost);
-        const paid = Number(s.paidAmount) || acc.total;
-        const change = Number(s.changeAmount) || Math.max(0, paid - acc.total);
-        return [s.id, s.date, s.method || 'Efectivo', s.status, acc.total, paid, change, acc.netSales, acc.iva, acc.cost, acc.netCost, acc.ivaCredit, acc.ivaPayable, acc.profit, acc.utility, acc.fuel, acc.net, s.note || ''];
-      });
-      const csv = [header, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-      a.download = 'ventas_oropel_v10.csv';
-      a.click();
+      const rows = (state.sales || []).map(s => { const acc = computeSaleAccounting(s.total, s.cost), paid = Number(s.paidAmount) || acc.total, change = Number(s.changeAmount) || Math.max(0, paid - acc.total); return [s.id, s.date, s.method || 'Efectivo', s.status, acc.total, paid, change, acc.netSales, acc.iva, acc.cost, acc.netCost, acc.ivaCredit, acc.ivaPayable, acc.profit, acc.utility, acc.fuel, acc.net, s.note || '']; });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([[header, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n')], { type: 'text/csv;charset=utf-8;' })); a.download = 'ventas_oropel_v10_responsive.csv'; a.click();
     }
 
-    function exportJSON() {
-      const blob = new Blob([JSON.stringify({ ...state, _dirty: isDirty, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `respaldo_oropel_${getDateParts().isoDate}.json`;
-      a.click();
-    }
-
-    function triggerImportJSON() {
-      document.getElementById('json-import-input')?.click();
-    }
-
+    function exportJSON() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...state, _dirty: isDirty, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' })); a.download = `respaldo_oropel_${getDateParts().isoDate}.json`; a.click(); }
+    function triggerImportJSON() { document.getElementById('json-import-input')?.click(); }
     async function importJSON(event) {
-      const file = event.target.files?.[0];
-      if (!file) return;
-      try {
-        const data = JSON.parse(await file.text());
-        state = {
-          ...deepClone(EMPTY_STATE), ...data,
-          config: { ...EMPTY_STATE.config, ...(data.config || {}) },
-          shift: { ...EMPTY_STATE.shift, ...(data.shift || {}) },
-          sales: normalizeSalesArray(data.sales)
-        };
-        saveLocal(true);
-        renderAll();
-        await openSwal({ icon: 'success', title: 'Respaldo restaurado', text: 'Pulsa Guardar FB cuando tengas conexión.' });
-      } catch (e) {
-        await openSwal({ icon: 'error', title: 'Archivo inválido', text: e.message });
-      } finally {
-        event.target.value = '';
-      }
+      const file = event.target.files?.[0]; if (!file) return;
+      try { const data = JSON.parse(await file.text()); state = { ...deepClone(EMPTY_STATE), ...data, config: { ...EMPTY_STATE.config, ...(data.config || {}) }, shift: { ...EMPTY_STATE.shift, ...(data.shift || {}) }, sales: normalizeSalesArray(data.sales) }; saveLocal(true); renderAll(); await openSwal({ icon: 'success', title: 'Respaldo restaurado' }); }
+      finally { event.target.value = ''; }
     }
 
-    function matchesMonth(sale, filter) {
-      if (filter === 'ALL') return true;
-      if (sale.monthKey) return sale.monthKey === filter;
-      return String(sale.date || '').includes(filter);
-    }
+    function matchesMonth(sale, filter) { return filter === 'ALL' ? true : (sale.monthKey ? sale.monthKey === filter : String(sale.date || '').includes(filter)); }
 
     function renderPosFamilies() {
-      const el = document.getElementById('pos-family-tabs');
       const tabs = [{ id: 'ALL', name: 'Todas', icon: '📦' }, ...(state.families || [])];
-      el.innerHTML = tabs.map(f => `
-        <button onclick="selectedFamily='${f.id}';renderPosFamilies();renderPosProducts()"
-          class="btn-gloss ${selectedFamily === f.id ? 'btn-orange ring-2 ring-amber-800' : 'btn-gray'} px-2.5 py-1.5 text-xs">
-          ${f.icon || ''} ${f.name}
-        </button>
-      `).join('');
+      document.getElementById('pos-family-tabs').innerHTML = tabs.map(f => `<button onclick="selectedFamily='${f.id}';renderPosFamilies();renderPosProducts()" class="btn-gloss ${selectedFamily === f.id ? 'btn-orange ring-2 ring-amber-800' : 'btn-gray'} px-2.5 py-1.5 text-xs">${f.icon || ''} ${f.name}</button>`).join('');
     }
 
     function renderPosProducts() {
       const q = (document.getElementById('prod-search').value || '').toLowerCase();
-      const list = (state.products || []).filter(p =>
-        (selectedFamily === 'ALL' || p.familyId === selectedFamily) &&
-        String(p.name || '').toLowerCase().includes(q)
-      );
-      document.getElementById('pos-products-grid').innerHTML = list.map((p, idx) => {
-        const hk = getProductHotkey(p, idx);
-        const colorCls = COLOR_CLASSES[idx % COLOR_CLASSES.length];
-        return `
-          <button type="button" data-prod-id="${p.id}" onclick="addToCart('${p.id}')"
-            class="btn-gloss ${colorCls} p-2.5 min-h-[76px] flex flex-col justify-between text-left">
-            <div class="flex justify-between items-start gap-1 w-full">
-              <span class="text-xs sm:text-sm font-black leading-tight">${p.name}</span>
-              ${hk ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-black/20 font-mono">${hk}</span>` : ''}
-            </div>
-            <div class="flex justify-between items-end w-full mt-1.5 font-mono">
-              <span class="text-xs sm:text-sm font-black">${clp(p.price)}</span>
-              <span class="text-[10px] opacity-80">STK:${p.stock}</span>
-            </div>
-          </button>
-        `;
-      }).join('') || '<p class="col-span-full text-center text-slate-500 text-xs py-10">No hay productos. Agrégalos en la pestaña <b>Productos</b>.</p>';
+      const list = (state.products || []).filter(p => (selectedFamily === 'ALL' || p.familyId === selectedFamily) && String(p.name || '').toLowerCase().includes(q));
+      document.getElementById('pos-products-grid').innerHTML = list.map((p, idx) => `<button type="button" data-prod-id="${p.id}" onclick="addToCart('${p.id}')" class="btn-gloss ${COLOR_CLASSES[idx % COLOR_CLASSES.length]} p-2.5 min-h-[76px] flex flex-col justify-between text-left"><div class="flex justify-between items-start gap-1 w-full"><span class="text-xs sm:text-sm font-black leading-tight">${p.name}</span>${getProductHotkey(p, idx) ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-black/20 font-mono">${getProductHotkey(p, idx)}</span>` : ''}</div><div class="flex justify-between items-end w-full mt-1.5 font-mono"><span class="text-xs sm:text-sm font-black">${clp(p.price)}</span><span class="text-[10px] opacity-80">STK:${p.stock}</span></div></button>`).join('') || '<p class="col-span-full text-center text-slate-500 text-xs py-10">No hay productos. Agrégalos en <b>Productos</b>.</p>';
     }
 
     function renderProductsManagement() {
-      const famEl = document.getElementById('manage-families-list');
-      famEl.innerHTML = (state.families || []).map(f => `
-        <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs">
-          <span class="font-bold">${f.icon || ''} ${f.name}</span>
-          <button onclick="deleteFamily('${f.id}')" class="px-2 py-0.5 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold">Eliminar</button>
-        </div>
-      `).join('') || '<p class="text-xs text-slate-400">Sin familias creadas.</p>';
-
-      const famMap = new Map((state.families || []).map(f => [f.id, f.name]));
-      const q = (document.getElementById('mgmt-prod-search')?.value || '').toLowerCase();
-      const rows = (state.products || []).filter(p => String(p.name || '').toLowerCase().includes(q));
-      document.getElementById('mgmt-products-tbody').innerHTML = rows.map(p => `
-        <tr class="hover:bg-slate-50">
-          <td class="py-1.5 px-2 font-mono font-bold text-sky-700">${p.key || '—'}</td>
-          <td class="px-2 font-bold">${p.name}</td>
-          <td class="px-2 text-slate-600">${famMap.get(p.familyId) || '—'}</td>
-          <td class="px-2 text-right font-mono font-bold text-emerald-700">${clp(p.price)}</td>
-          <td class="px-2 text-right font-mono text-slate-600">${clp(p.cost || 0)}</td>
-          <td class="px-2 text-right font-mono">${p.stock ?? 0}</td>
-          <td class="px-2 text-right">
-            <button onclick="openEditProductModal('${p.id}')" class="px-2 py-0.5 rounded bg-sky-100 hover:bg-sky-200 text-sky-800 font-bold">Editar</button>
-          </td>
-        </tr>
-      `).join('') || '<tr><td colspan="7" class="text-center py-6 text-slate-400">Sin productos.</td></tr>';
+      document.getElementById('manage-families-list').innerHTML = (state.families || []).map(f => `<div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs"><span class="font-bold">${f.icon || ''} ${f.name}</span><button onclick="deleteFamily('${f.id}')" class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">Eliminar</button></div>`).join('') || '<p class="text-xs text-slate-400">Sin familias creadas.</p>';
+      const famMap = new Map((state.families || []).map(f => [f.id, f.name])), q = (document.getElementById('mgmt-prod-search')?.value || '').toLowerCase();
+      document.getElementById('mgmt-products-tbody').innerHTML = (state.products || []).filter(p => String(p.name || '').toLowerCase().includes(q)).map(p => `<tr class="hover:bg-slate-50"><td class="py-1.5 px-2 font-mono font-bold text-sky-700">${p.key || '—'}</td><td class="px-2 font-bold">${p.name}</td><td class="px-2 text-slate-600">${famMap.get(p.familyId) || '—'}</td><td class="px-2 text-right font-mono font-bold text-emerald-700">${clp(p.price)}</td><td class="px-2 text-right font-mono text-slate-600">${clp(p.cost || 0)}</td><td class="px-2 text-right font-mono">${p.stock ?? 0}</td><td class="px-2 text-right"><button onclick="openEditProductModal('${p.id}')" class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-bold">Editar</button></td></tr>`).join('') || '<tr><td colspan="7" class="text-center py-6 text-slate-400">Sin productos.</td></tr>';
     }
 
     function handleSearchKeydown(e) {
       if (e.key === 'Enter') {
         const q = e.target.value.trim().toLowerCase();
-        if (!q) return;
         const match = (state.products || []).find(p => String(p.name || '').toLowerCase().includes(q) || String(p.key || '').toLowerCase() === q);
         if (match) { addToCart(match.id); e.target.value = ''; renderPosProducts(); }
       }
     }
 
     document.addEventListener('keydown', (e) => {
-      if (activeTab !== 'pos') return;
-      if (!document.getElementById('hotkeys-enabled')?.checked) return;
-      if (isModalOpen || (typeof Swal !== 'undefined' && Swal.isVisible())) return;
+      if (activeTab !== 'pos' || !document.getElementById('hotkeys-enabled')?.checked || isModalOpen) return;
       const tag = (e.target?.tagName || '').toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === '/') { e.preventDefault(); document.getElementById('prod-search')?.focus(); return; }
       if (e.key === 'Enter' && cart.length > 0) { e.preventDefault(); cobrarTicket(); return; }
-
-      const key = e.key.toUpperCase();
-      const q = (document.getElementById('prod-search').value || '').toLowerCase();
-      const visibleList = (state.products || []).filter(p =>
-        (selectedFamily === 'ALL' || p.familyId === selectedFamily) &&
-        String(p.name || '').toLowerCase().includes(q)
-      );
-      const explicitMatch = (state.products || []).find(p => String(p.key || '').toUpperCase() === key);
-      const slotIndex = HOTKEY_SLOTS.indexOf(key);
-      const slotMatch = slotIndex >= 0 ? visibleList[slotIndex] : null;
-      const target = explicitMatch || slotMatch;
+      const key = e.key.toUpperCase(), q = (document.getElementById('prod-search').value || '').toLowerCase();
+      const visibleList = (state.products || []).filter(p => (selectedFamily === 'ALL' || p.familyId === selectedFamily) && String(p.name || '').toLowerCase().includes(q));
+      const target = (state.products || []).find(p => String(p.key || '').toUpperCase() === key) || (HOTKEY_SLOTS.indexOf(key) >= 0 ? visibleList[HOTKEY_SLOTS.indexOf(key)] : null);
       if (target) { e.preventDefault(); addToCart(target.id); }
     });
 
     function renderAll() {
-      renderPosFamilies();
-      renderPosProducts();
-      renderProductsManagement();
-      renderCart();
-
-      const mFilter = document.getElementById('month-filter').value;
-      const filteredSales = (state.sales || []).filter(s => matchesMonth(s, mFilter));
-      const active = filteredSales.filter(s => s.status !== 'ANULADA');
-      const todayIso = getDateParts(new Date()).isoDate;
-      const todaySales = active.filter(s => s.isoDate === todayIso);
-
-      const totalSales = active.reduce((a, b) => a + (Number(b.total) || 0), 0);
-      const totalCost = active.reduce((a, b) => a + (Number(b.cost) || 0), 0);
-      const todayTotal = todaySales.reduce((a, b) => a + (Number(b.total) || 0), 0);
-
-      const netSales = Math.round(totalSales / (1 + IVA_RATE));
-      const ivaDebit = totalSales - netSales;
-      const netCost = Math.round(totalCost / (1 + IVA_RATE));
-      const ivaCredit = totalCost - netCost;
-      const ivaPayable = ivaDebit - ivaCredit;
-      const accountingMargin = netSales - netCost;
-      const rawDiff = totalSales - totalCost;
-
-      const utilAmt = Math.round(accountingMargin * 0.20);
-      const fuelAmt = Math.round(accountingMargin * 0.20);
-      const netAmt = accountingMargin - utilAmt - fuelAmt;
-
+      renderPosFamilies(); renderPosProducts(); renderProductsManagement(); renderCart();
+      const mFilter = document.getElementById('month-filter').value, filteredSales = (state.sales || []).filter(s => matchesMonth(s, mFilter));
+      const active = filteredSales.filter(s => s.status !== 'ANULADA'), todaySales = active.filter(s => s.isoDate === getDateParts().isoDate);
+      const totalSales = active.reduce((a, b) => a + (Number(b.total) || 0), 0), totalCost = active.reduce((a, b) => a + (Number(b.cost) || 0), 0), todayTotal = todaySales.reduce((a, b) => a + (Number(b.total) || 0), 0);
+      const netSales = Math.round(totalSales / (1 + IVA_RATE)), ivaDebit = totalSales - netSales, netCost = Math.round(totalCost / (1 + IVA_RATE)), ivaCredit = totalCost - netCost;
+      const accountingMargin = netSales - netCost, utilAmt = Math.round(accountingMargin * 0.20), fuelAmt = Math.round(accountingMargin * 0.20), netAmt = accountingMargin - utilAmt - fuelAmt;
       const cashSales = (state.sales || []).filter(s => s.status !== 'ANULADA' && (s.method || 'Efectivo') === 'Efectivo').reduce((a, b) => a + (Number(b.total) || 0), 0);
-      const movIn = (state.movements || []).filter(m => m.type === 'IN').reduce((a, b) => a + (Number(b.amount) || 0), 0);
-      const movOut = (state.movements || []).filter(m => m.type === 'OUT').reduce((a, b) => a + (Number(b.amount) || 0), 0);
-      const opening = Number(state.shift?.openingCash ?? state.config?.openingCash ?? 6000);
-      const expected = opening + cashSales + movIn - movOut;
-
-      document.getElementById('pos-mini-today').textContent = clp(todayTotal);
-      document.getElementById('pos-mini-expected').textContent = clp(expected);
-
-      const metaUtil = Number(state.config?.metaLuz || 30000);
-      const metaFuel = Number(state.config?.metaPetroleo || 40000);
-
-      document.getElementById('kpi-opening').textContent = clp(opening);
-      document.getElementById('kpi-expected').textContent = `Esperado en cajón: ${clp(expected)}`;
-      document.getElementById('kpi-today').textContent = clp(todayTotal);
-      document.getElementById('kpi-today-count').textContent = `${todaySales.length} tickets activos hoy`;
-      document.getElementById('kpi-sales').textContent = clp(totalSales);
-      document.getElementById('kpi-tickets').textContent = `${active.length} tickets activos`;
-      document.getElementById('kpi-cost').textContent = clp(totalCost);
-      document.getElementById('kpi-cost-net').textContent = `Costo neto: ${clp(netCost)} · IVA créd.: ${clp(ivaCredit)}`;
-
-      document.getElementById('dist-net-sales-card').textContent = clp(netSales);
-      document.getElementById('dist-iva-payable').textContent = `IVA a pagar est.: ${clp(ivaPayable)}`;
-      document.getElementById('dist-iva').textContent = clp(ivaDebit);
-      document.getElementById('dist-iva-credit').textContent = `IVA crédito: ${clp(ivaCredit)}`;
-      document.getElementById('dist-gross').textContent = clp(accountingMargin);
-      document.getElementById('dist-gross-raw').textContent = `Bruta − Costo: ${clp(rawDiff)}`;
-      document.getElementById('dist-util').textContent = clp(utilAmt);
-      document.getElementById('dist-fuel').textContent = clp(fuelAmt);
-      document.getElementById('dist-net').textContent = clp(netAmt);
-
-      const pctU = Math.min(100, Math.round((utilAmt / metaUtil) * 100));
-      const pctF = Math.min(100, Math.round((fuelAmt / metaFuel) * 100));
-      document.getElementById('bar-util').style.width = pctU + '%';
-      document.getElementById('bar-fuel').style.width = pctF + '%';
-      document.getElementById('meta-util-txt').textContent = `${pctU}% de ${clp(metaUtil)}`;
-      document.getElementById('meta-fuel-txt').textContent = `${pctF}% de ${clp(metaFuel)}`;
-
-      document.getElementById('mv-tbody').innerHTML = (state.movements || []).map(m => `
-        <tr>
-          <td class="py-1.5 px-2">${m.time}</td>
-          <td class="px-2"><span class="px-1.5 py-0.5 rounded font-bold ${m.type === 'IN' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${m.type}</span></td>
-          <td class="px-2">${m.note}</td>
-          <td class="px-2 text-right font-mono font-bold ${m.type === 'IN' ? 'text-emerald-700' : 'text-rose-700'}">${m.type === 'IN' ? '+' : '-'}${clp(m.amount)}</td>
-        </tr>
-      `).join('') || '<tr><td colspan="4" class="text-center py-4 text-slate-400">Sin movimientos</td></tr>';
-
-      document.getElementById('sales-tbody').innerHTML = filteredSales.map(s => {
-        const acc = computeSaleAccounting(s.total, s.cost);
-        const paid = Number(s.paidAmount) || acc.total;
-        const change = Number(s.changeAmount) || Math.max(0, paid - acc.total);
-        return `
-          <tr class="${s.status === 'ANULADA' ? 'opacity-50 line-through' : ''}">
-            <td class="py-1.5 px-2 font-mono">${s.id}</td>
-            <td class="px-2">${s.date}</td>
-            <td class="px-2">${s.method || 'Efectivo'}</td>
-            <td class="px-2 font-bold ${s.status === 'ANULADA' ? 'text-rose-600' : 'text-emerald-700'}">${s.status}</td>
-            <td class="px-2">${s.note || ''}</td>
-            <td class="px-2 text-right text-sky-700">${clp(acc.netSales)}</td>
-            <td class="px-2 text-right text-amber-700">${clp(acc.iva)}</td>
-            <td class="px-2 text-right font-bold">${clp(acc.total)}</td>
-            <td class="px-2 text-right">${clp(paid)} / <span class="text-emerald-700 font-bold">${clp(change)}</span></td>
-            <td class="px-2 text-right space-x-1 whitespace-nowrap">
-              <button onclick="printSaleTicket(state.sales.find(x=>String(x.id)==='${s.id}'))" class="px-2 py-0.5 rounded bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-bold">Ticket</button>
-              <button onclick="toggleVoid('${s.id}')" class="px-2 py-0.5 rounded bg-slate-200 hover:bg-slate-300 font-bold">${s.status === 'ANULADA' ? 'Activar' : 'Anular'}</button>
-            </td>
-          </tr>
-        `;
-      }).join('') || '<tr><td colspan="10" class="text-center py-6 text-slate-400">Sin ventas registradas en este mes.</td></tr>';
+      const movIn = (state.movements || []).filter(m => m.type === 'IN').reduce((a, b) => a + (Number(b.amount) || 0), 0), movOut = (state.movements || []).filter(m => m.type === 'OUT').reduce((a, b) => a + (Number(b.amount) || 0), 0);
+      const opening = Number(state.shift?.openingCash ?? state.config?.openingCash ?? 6000), expected = opening + cashSales + movIn - movOut;
+      document.getElementById('pos-mini-today').textContent = clp(todayTotal); document.getElementById('pos-mini-expected').textContent = clp(expected);
+      document.getElementById('kpi-opening').textContent = clp(opening); document.getElementById('kpi-expected').textContent = `Esperado en cajón: ${clp(expected)}`;
+      document.getElementById('kpi-today').textContent = clp(todayTotal); document.getElementById('kpi-today-count').textContent = `${todaySales.length} tickets activos hoy`;
+      document.getElementById('kpi-sales').textContent = clp(totalSales); document.getElementById('kpi-tickets').textContent = `${active.length} tickets activos`;
+      document.getElementById('kpi-cost').textContent = clp(totalCost); document.getElementById('kpi-cost-net').textContent = `Costo neto: ${clp(netCost)} · IVA créd.: ${clp(ivaCredit)}`;
+      document.getElementById('dist-net-sales-card').textContent = clp(netSales); document.getElementById('dist-iva-payable').textContent = `IVA a pagar est.: ${clp(ivaDebit - ivaCredit)}`;
+      document.getElementById('dist-iva').textContent = clp(ivaDebit); document.getElementById('dist-iva-credit').textContent = `IVA crédito: ${clp(ivaCredit)}`;
+      document.getElementById('dist-gross').textContent = clp(accountingMargin); document.getElementById('dist-gross-raw').textContent = `Bruta − Costo: ${clp(totalSales - totalCost)}`;
+      document.getElementById('dist-util').textContent = clp(utilAmt); document.getElementById('dist-fuel').textContent = clp(fuelAmt); document.getElementById('dist-net').textContent = clp(netAmt);
+      const metaUtil = Number(state.config?.metaLuz || 30000), metaFuel = Number(state.config?.metaPetroleo || 40000);
+      const pctU = Math.min(100, Math.round((utilAmt / metaUtil) * 100)), pctF = Math.min(100, Math.round((fuelAmt / metaFuel) * 100));
+      document.getElementById('bar-util').style.width = pctU + '%'; document.getElementById('bar-fuel').style.width = pctF + '%';
+      document.getElementById('meta-util-txt').textContent = `${pctU}% de ${clp(metaUtil)}`; document.getElementById('meta-fuel-txt').textContent = `${pctF}% de ${clp(metaFuel)}`;
+      document.getElementById('mv-tbody').innerHTML = (state.movements || []).map(m => `<tr><td class="py-1.5 px-2">${m.time}</td><td class="px-2"><span class="px-1.5 py-0.5 rounded font-bold ${m.type === 'IN' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${m.type}</span></td><td class="px-2">${m.note}</td><td class="px-2 text-right font-mono font-bold ${m.type === 'IN' ? 'text-emerald-700' : 'text-rose-700'}">${m.type === 'IN' ? '+' : '-'}${clp(m.amount)}</td></tr>`).join('') || '<tr><td colspan="4" class="text-center py-4 text-slate-400">Sin movimientos</td></tr>';
+      document.getElementById('sales-tbody').innerHTML = filteredSales.map(s => { const acc = computeSaleAccounting(s.total, s.cost), paid = Number(s.paidAmount) || acc.total, change = Number(s.changeAmount) || Math.max(0, paid - acc.total); return `<tr class="${s.status === 'ANULADA' ? 'opacity-50 line-through' : ''}"><td class="py-1.5 px-2 font-mono">${s.id}</td><td class="px-2">${s.date}</td><td class="px-2">${s.method || 'Efectivo'}</td><td class="px-2 font-bold ${s.status === 'ANULADA' ? 'text-rose-600' : 'text-emerald-700'}">${s.status}</td><td class="px-2">${s.note || ''}</td><td class="px-2 text-right text-sky-700">${clp(acc.netSales)}</td><td class="px-2 text-right text-amber-700">${clp(acc.iva)}</td><td class="px-2 text-right font-bold">${clp(acc.total)}</td><td class="px-2 text-right">${clp(paid)} / <span class="text-emerald-700 font-bold">${clp(change)}</span></td><td class="px-2 text-right space-x-1 whitespace-nowrap"><button onclick="printSaleTicket(state.sales.find(x=>String(x.id)==='${s.id}'))" class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold">Ticket</button><button onclick="toggleVoid('${s.id}')" class="px-2 py-0.5 rounded bg-slate-200 font-bold">${s.status === 'ANULADA' ? 'Activar' : 'Anular'}</button></td></tr>`; }).join('') || '<tr><td colspan="10" class="text-center py-6 text-slate-400">Sin ventas registradas en este mes.</td></tr>';
     }
 
-    loadLocal();
-    renderAll();
+    loadLocal(); renderAll();
     updateSyncStatus(navigator.onLine ? 'Conectando a Firebase RTDB...' : 'Sin internet (modo local activo)');
     pullState(false);
     window.addEventListener('online', () => { if (isDirty) pushState(false); else pullState(false); });
