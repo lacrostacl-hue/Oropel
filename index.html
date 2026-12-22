@@ -2,8 +2,8 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OROPEL POS v10 — Terminal Táctil Offline-First</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>OROPEL POS v11 — Modo Celular</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -253,6 +253,153 @@
         position: fixed; left: 0; top: 0; width: 58mm; font-family: monospace; font-size: 11px; color: #000; background: #fff; padding: 4px;
       }
     }
+
+    /* === MOBILE-FIRST 100% CELULAR === */
+    * { -webkit-tap-highlight-color: transparent; }
+    html, body {
+      min-height: 100dvh;
+      margin: 0;
+      padding: 0 !important;
+      background: #e2e8f0;
+      overflow-x: hidden;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .pos-bezel {
+      max-width: 520px !important;
+      margin: 0 auto !important;
+      border-radius: 0 !important;
+      padding: 0 !important;
+      box-shadow: none !important;
+      background: #f1f5f9 !important;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+    .pos-screen {
+      border-radius: 0 !important;
+      border: none !important;
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 132px; /* space for fixed checkout bar + bottom nav */
+      background: #f1f5f9;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      padding: 8px 10px !important;
+    }
+    header nav[role="tablist"] {
+      display: none !important; /* moved to fixed bottom nav */
+    }
+    #tab-pos {
+      padding: 8px !important;
+      gap: 8px !important;
+      display: flex;
+      flex-direction: column;
+      background: #f1f5f9 !important;
+    }
+    #tab-pos > .pos-lcd-bar {
+      margin-bottom: 0 !important;
+      padding: 8px 12px !important;
+      border-radius: 12px !important;
+    }
+    #pos-products-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 8px !important;
+      padding: 8px !important;
+      min-height: 240px !important;
+      border-radius: 14px !important;
+    }
+    #pos-products-grid .btn-gloss {
+      min-height: 82px !important;
+      padding: 10px !important;
+      border-radius: 12px !important;
+    }
+    #pos-family-tabs {
+      flex-wrap: nowrap !important;
+      overflow-x: auto !important;
+      padding-bottom: 4px;
+    }
+    #pos-family-tabs button {
+      white-space: nowrap !important;
+      flex-shrink: 0 !important;
+      padding: 8px 12px !important;
+      font-size: 0.78rem !important;
+    }
+    .mobile-checkout-bar {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 60px;
+      width: 100%;
+      max-width: 520px;
+      z-index: 45;
+      background: rgba(255,255,255,0.96);
+      backdrop-filter: blur(8px);
+      border-top: 2px solid #cbd5e1;
+      padding: 8px 10px;
+      box-shadow: 0 -4px 16px rgba(15,23,42,0.12);
+    }
+    .mobile-bottom-nav {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 0;
+      width: 100%;
+      max-width: 520px;
+      height: 60px;
+      z-index: 50;
+      background: #0f172a;
+      border-top: 1px solid #334155;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      align-items: center;
+      padding: 4px 6px;
+    }
+    .mobile-nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      color: #94a3b8;
+      font-size: 11px;
+      font-weight: 700;
+      height: 100%;
+      border-radius: 10px;
+      transition: all 0.12s ease;
+    }
+    .mobile-nav-btn.active {
+      color: #38bdf8;
+      background: rgba(56,189,248,0.12);
+    }
+    .mobile-nav-scan {
+      color: #0f172a !important;
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%) !important;
+      box-shadow: 0 2px 8px rgba(2,132,199,0.45);
+      margin: 2px 4px;
+    }
+    #tab-pos .num-key {
+      height: 46px !important;
+      aspect-ratio: auto !important;
+      font-size: 1rem !important;
+      border-radius: 12px !important;
+    }
+    @media (min-width: 1024px) {
+      html, body {
+        height: auto !important;
+        overflow-y: auto !important;
+        background: #cbd5e1 !important;
+      }
+      .pos-bezel {
+        box-shadow: 0 20px 50px rgba(15,23,42,0.22) !important;
+      }
+    }
+
   </style>
 </head>
 <body class="min-h-screen p-2 sm:p-4">
@@ -263,7 +410,7 @@
         <div class="flex items-center gap-3">
           <div class="bg-amber-400 text-slate-950 font-black px-2.5 py-1 rounded text-sm tracking-tight shadow">OROPEL</div>
           <div>
-            <h1 class="text-sm sm:text-base font-bold leading-tight">Terminal POS <span class="text-sky-200 font-mono text-xs">v10.5 Cam-Controls</span></h1>
+            <h1 class="text-sm sm:text-base font-bold leading-tight">Terminal POS <span class="text-sky-200 font-mono text-xs">v11 Mobile</span></h1>
             <p id="fb-status" class="text-[11px] text-sky-200/90 leading-tight">Iniciando modo local...</p>
           </div>
         </div>
@@ -600,6 +747,35 @@
       </section>
     </div>
   </div>
+
+  <!-- Mobile Fixed Checkout Bar (visible on POS tab) -->
+  <div id="mobile-checkout-bar" class="mobile-checkout-bar space-y-1.5">
+    <div class="grid grid-cols-3 gap-1.5">
+      <button type="button" onclick="setPaymentMethod('Efectivo')" id="mob-pay-efectivo" class="py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white border border-sky-700">💵 Efectivo</button>
+      <button type="button" onclick="setPaymentMethod('Débito')" id="mob-pay-debito" class="py-1.5 rounded-lg text-xs font-bold bg-slate-200 text-slate-800 border border-slate-300">💳 Débito</button>
+      <button type="button" onclick="setPaymentMethod('Transferencia')" id="mob-pay-transferencia" class="py-1.5 rounded-lg text-xs font-bold bg-slate-200 text-slate-800 border border-slate-300">📲 Transf.</button>
+    </div>
+    <div class="flex gap-2 items-center">
+      <button type="button" onclick="toggleMobileTicket()" id="mob-ticket-toggle" class="btn-gloss btn-dark px-3 py-3 text-xs whitespace-nowrap">🧾 Ticket (0)</button>
+      <button type="button" onclick="cobrarTicket()" id="mob-cobrar-btn" class="flex-1 btn-gloss btn-green py-3 text-sm uppercase tracking-wide">✅ COBRAR $0</button>
+    </div>
+  </div>
+
+  <!-- Mobile Fixed Bottom Navigation -->
+  <nav class="mobile-bottom-nav" aria-label="Navegación principal">
+    <button type="button" id="mob-nav-pos" onclick="switchTab('pos')" class="mobile-nav-btn active">
+      <span class="text-lg leading-none">🖥️</span><span>Caja</span>
+    </button>
+    <button type="button" id="mob-nav-products" onclick="switchTab('products')" class="mobile-nav-btn">
+      <span class="text-lg leading-none">📦</span><span>Productos</span>
+    </button>
+    <button type="button" id="mob-nav-history" onclick="switchTab('history')" class="mobile-nav-btn">
+      <span class="text-lg leading-none">📊</span><span>Historial</span>
+    </button>
+    <button type="button" onclick="openBarcodeScanner('pos')" class="mobile-nav-btn mobile-nav-scan">
+      <span class="text-lg leading-none">📷</span><span>Escanear</span>
+    </button>
+  </nav>
 
     <div id="barcode-modal" class="hidden fixed inset-0 z-[99999] bg-black/80 flex items-center justify-center p-3">
     <div class="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl border-2 border-slate-800">
@@ -1331,7 +1507,7 @@
       const csv = [header, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-      a.download = 'ventas_oropel_v10_5.csv';
+      a.download = 'ventas_oropel_v11_mobile.csv';
       a.click();
     }
 
@@ -1713,6 +1889,49 @@
         }
       }
     }
+
+
+    function toggleMobileTicket() {
+      const el = document.querySelector('#tab-pos .lg\\:col-span-4');
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    const _origSwitchTab = switchTab;
+    switchTab = function(tab) {
+      _origSwitchTab(tab);
+      ['pos', 'products', 'history'].forEach(t => {
+        const nb = document.getElementById('mob-nav-' + t);
+        if (nb) nb.classList.toggle('active', t === tab);
+      });
+      const cbar = document.getElementById('mobile-checkout-bar');
+      if (cbar) cbar.classList.toggle('hidden', tab !== 'pos');
+    };
+
+    const _origSetPaymentMethod = setPaymentMethod;
+    setPaymentMethod = function(method) {
+      _origSetPaymentMethod(method);
+      ['Efectivo', 'Débito', 'Transferencia'].forEach(m => {
+        const key = m.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const btn = document.getElementById('mob-pay-' + key);
+        if (!btn) return;
+        const active = m === method;
+        btn.className = active
+          ? 'py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white border border-sky-700'
+          : 'py-1.5 rounded-lg text-xs font-bold bg-slate-200 text-slate-800 border border-slate-300';
+      });
+    };
+
+    const _origRenderCart = renderCart;
+    renderCart = function() {
+      _origRenderCart();
+      const total = cart.reduce((s, c) => s + c.price * c.qty, 0);
+      const itemCount = cart.reduce((s, c) => s + c.qty, 0);
+      const cb = document.getElementById('mob-cobrar-btn');
+      if (cb) cb.textContent = '✅ COBRAR ' + clp(total);
+      const tt = document.getElementById('mob-ticket-toggle');
+      if (tt) tt.textContent = '🧾 Ticket (' + itemCount + ')';
+    };
 
     loadLocal();
     renderAll();
