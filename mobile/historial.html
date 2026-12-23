@@ -7,16 +7,13 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link rel="stylesheet" href="../styles.css" />
   <style>
-    body { background: #0f172a; color: #e2e8f0; }
-    .card { background: #1e293b; border: 1px solid #334155; color: #e2e8f0; }
-    .card-header { background: #0f172a; border-bottom: 1px solid #334155; }
     .form-control, .form-select {
       background: #0f172a; color: #f8fafc; border-color: #475569;
     }
     .form-control:focus, .form-select:focus {
       background: #0f172a; color: #fff; border-color: #38bdf8; box-shadow: none;
     }
-    details > summary { list-style: none; user-select: none; }
+    details > summary { list-style: none; user-select: none; cursor: pointer; }
     details > summary::-webkit-details-marker { display: none; }
     .sale-row { border-bottom: 1px solid rgba(148, 163, 184, 0.18); }
     .sale-row:last-child { border-bottom: none; }
@@ -25,7 +22,6 @@
 </head>
 <body>
   <div class="container py-3 py-md-4">
-    <!-- Encabezado -->
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
       <div>
         <h1 class="h4 mb-0">Historial de Ventas (Agrupado por Fecha)</h1>
@@ -39,7 +35,6 @@
       </div>
     </div>
 
-    <!-- Resumen global -->
     <div class="row g-2 mb-3">
       <div class="col-6 col-md-3">
         <div class="card p-3">
@@ -67,7 +62,6 @@
       </div>
     </div>
 
-    <!-- Filtros -->
     <div class="card p-3 mb-3">
       <div class="row g-2 align-items-end">
         <div class="col-12 col-md-4">
@@ -94,11 +88,9 @@
       </div>
     </div>
 
-    <!-- Contenedor agrupado -->
     <div id="historialAgrupado"></div>
   </div>
 
-  <!-- Modal detalle de venta -->
   <div class="modal fade" id="modalDetalle" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content bg-dark text-light border-secondary">
@@ -112,54 +104,51 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="../firebase-init.js"></script>
   <script src="../app.js"></script>
   <script>
     (() => {
-      const CLP = (n) => `$${Math.round(Number(n || 0)).toLocaleString('es-CL')}`;
-
-      const state = {
-        ventas: [],
-        filtradas: [],
-        grupos: []
-      };
+      const CLP = (n) => `$${Math.round(Number(n || 0)).toLocaleString("es-CL")}`;
+      const state = { ventas: [], filtradas: [], grupos: [] };
 
       const els = {
-        syncStatus: document.getElementById('syncStatus'),
-        contenedor: document.getElementById('historialAgrupado'),
-        filtroTexto: document.getElementById('filtroTexto'),
-        filtroFecha: document.getElementById('filtroFecha'),
-        filtroVendedor: document.getElementById('filtroVendedor'),
-        btnLimpiar: document.getElementById('btnLimpiar'),
-        btnExpandir: document.getElementById('btnExpandirTodo'),
-        btnColapsar: document.getElementById('btnColapsarTodo'),
-        btnExportCsv: document.getElementById('btnExportCsv'),
-        kpiTotal: document.getElementById('kpiTotal'),
-        kpiCount: document.getElementById('kpiCount'),
-        kpiDays: document.getElementById('kpiDays'),
-        kpiProv: document.getElementById('kpiProv'),
-        detalleTitulo: document.getElementById('detalleTitulo'),
-        detalleCuerpo: document.getElementById('detalleCuerpo')
+        syncStatus: document.getElementById("syncStatus"),
+        contenedor: document.getElementById("historialAgrupado"),
+        filtroTexto: document.getElementById("filtroTexto"),
+        filtroFecha: document.getElementById("filtroFecha"),
+        filtroVendedor: document.getElementById("filtroVendedor"),
+        btnLimpiar: document.getElementById("btnLimpiar"),
+        btnExpandir: document.getElementById("btnExpandirTodo"),
+        btnColapsar: document.getElementById("btnColapsarTodo"),
+        btnExportCsv: document.getElementById("btnExportCsv"),
+        kpiTotal: document.getElementById("kpiTotal"),
+        kpiCount: document.getElementById("kpiCount"),
+        kpiDays: document.getElementById("kpiDays"),
+        kpiProv: document.getElementById("kpiProv"),
+        detalleTitulo: document.getElementById("detalleTitulo"),
+        detalleCuerpo: document.getElementById("detalleCuerpo")
       };
 
-      const modalDetalle = new bootstrap.Modal(document.getElementById('modalDetalle'));
+      const modalDetalle = new bootstrap.Modal(document.getElementById("modalDetalle"));
 
       function parsearFecha(raw) {
         if (!raw) return null;
         if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? null : raw;
-        if (typeof raw === 'number') {
+        if (typeof raw === "number") {
           const ms = raw < 1e12 ? raw * 1000 : raw;
           const d = new Date(ms);
           return Number.isNaN(d.getTime()) ? null : d;
         }
-        if (typeof raw === 'object' && typeof raw.seconds === 'number') {
+        if (typeof raw === "object" && typeof raw.seconds === "number") {
           return new Date(raw.seconds * 1000);
         }
-        if (typeof raw === 'string') {
+        if (typeof raw === "string") {
           const s = raw.trim();
-          // Soporta DD/MM/YYYY o DD/MM/YYYY HH:mm
           const matchLatam = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?$/);
           if (matchLatam) {
-            const [, dd, mm, yyyy, hh = '0', min = '0'] = matchLatam;
+            const [, dd, mm, yyyy, hh = "0", min = "0"] = matchLatam;
             const d = new Date(Number(yyyy), Number(mm) - 1, Number(dd), Number(hh), Number(min));
             return Number.isNaN(d.getTime()) ? null : d;
           }
@@ -170,36 +159,34 @@
       }
 
       function claveFechaLocal(date) {
-        if (!date) return 'sin-fecha';
+        if (!date) return "sin-fecha";
         const y = date.getFullYear();
-        const m = String(date.getMonth() + 1).padStart(2, '0');
-        const d = String(date.getDate()).padStart(2, '0');
+        const m = String(date.getMonth() + 1).padStart(2, "0");
+        const d = String(date.getDate()).padStart(2, "0");
         return `${y}-${m}-${d}`;
       }
 
       function tituloFecha(clave) {
-        if (clave === 'sin-fecha') return 'Sin fecha';
+        if (clave === "sin-fecha") return "Sin fecha";
         const hoy = claveFechaLocal(new Date());
         const ayerDate = new Date();
         ayerDate.setDate(ayerDate.getDate() - 1);
         const ayer = claveFechaLocal(ayerDate);
-
-        if (clave === hoy) return 'Hoy';
-        if (clave === ayer) return 'Ayer';
-
-        const [y, m, d] = clave.split('-');
+        if (clave === hoy) return "Hoy";
+        if (clave === ayer) return "Ayer";
+        const [y, m, d] = clave.split("-");
         const dt = new Date(Number(y), Number(m) - 1, Number(d));
-        const diaSemana = dt.toLocaleDateString('es-CL', { weekday: 'short' });
-        return `${diaSemana.charAt(0).toUpperCase() + diaSemana.slice(1)} ${d}/${m}/${y}`;
+        const dia = dt.toLocaleDateString("es-CL", { weekday: "short" });
+        return `${dia.charAt(0).toUpperCase() + dia.slice(1)} ${d}/${m}/${y}`;
       }
 
       function normalizarVenta(raw, idx) {
         const fechaRaw = raw.fecha ?? raw.createdAt ?? raw.timestamp ?? raw.date ?? null;
         const dt = parsearFecha(fechaRaw);
         const total = Number(raw.total ?? raw.monto ?? raw.importe ?? 0) || 0;
-        const metodo = String(raw.metodoPago ?? raw.metodo ?? raw.pago ?? 'Efectivo');
-        const vendedor = String(raw.vendedor ?? raw.cajero ?? raw.usuario ?? 'Caja');
-        const hora = raw.hora ?? (dt ? dt.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }) : '');
+        const metodo = String(raw.metodoPago ?? raw.metodo ?? raw.pago ?? "Efectivo");
+        const vendedor = String(raw.vendedor ?? raw.cajero ?? raw.usuario ?? "Caja");
+        const hora = raw.hora ?? (dt ? dt.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" }) : "");
         const items = Array.isArray(raw.items) ? raw.items : (Array.isArray(raw.productos) ? raw.productos : []);
 
         return {
@@ -215,28 +202,32 @@
         };
       }
 
+      function esListaDeVentas(val) {
+        const arr = Array.isArray(val) ? val : (val && typeof val === "object" ? Object.values(val) : null);
+        if (!arr || !arr.length) return null;
+        const muestra = arr.find((x) => x && typeof x === "object" && ("total" in x || "monto" in x || "items" in x || "productos" in x));
+        return muestra ? arr : null;
+      }
+
       function cargarVentas() {
         let fuente = [];
-        let origen = 'sin datos';
+        let origen = "sin datos";
 
         if (Array.isArray(window.OROPEL_SALES) && window.OROPEL_SALES.length) {
           fuente = window.OROPEL_SALES;
-          origen = 'memoria (OROPEL_SALES)';
+          origen = window.OROPEL_SALES_SOURCE || "memoria (OROPEL_SALES)";
         } else {
-          const keys = ['oropel_ventas', 'oropel_pos_ventas', 'ventas_pos', 'historial_ventas'];
-          for (const k of keys) {
-            const val = localStorage.getItem(k);
-            if (val) {
-              try {
-                const parsed = JSON.parse(val);
-                const arr = Array.isArray(parsed) ? parsed : Object.values(parsed || {});
-                if (arr.length) {
-                  fuente = arr;
-                  origen = `localStorage (${k})`;
-                  break;
-                }
-              } catch (_) {}
-            }
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            try {
+              const parsed = JSON.parse(localStorage.getItem(k));
+              const lista = esListaDeVentas(parsed);
+              if (lista) {
+                fuente = lista;
+                origen = `localStorage (${k})`;
+                break;
+              }
+            } catch (_) {}
           }
         }
 
@@ -247,19 +238,16 @@
       }
 
       function poblarVendedores() {
-        const actuales = new Set(
-          state.ventas.map((v) => v.vendedor).filter(Boolean)
-        );
-        const sel = els.filtroVendedor;
-        const prev = sel.value;
-        sel.innerHTML = '<option value="">Todos</option>';
-        Array.from(actuales).sort((a, b) => a.localeCompare(b, 'es')).forEach((v) => {
-          const opt = document.createElement('option');
+        const actuales = new Set(state.ventas.map((v) => v.vendedor).filter(Boolean));
+        const prev = els.filtroVendedor.value;
+        els.filtroVendedor.innerHTML = '<option value="">Todos</option>';
+        Array.from(actuales).sort((a, b) => a.localeCompare(b, "es")).forEach((v) => {
+          const opt = document.createElement("option");
           opt.value = v;
           opt.textContent = v;
-          sel.appendChild(opt);
+          els.filtroVendedor.appendChild(opt);
         });
-        if (actuales.has(prev)) sel.value = prev;
+        if (actuales.has(prev)) els.filtroVendedor.value = prev;
       }
 
       function agruparPorFecha(ventas) {
@@ -281,7 +269,6 @@
           if (/efectivo|cash/i.test(v.metodoPago)) g.efectivo += v.total;
           else g.otros += v.total;
         }
-
         return Array.from(map.values())
           .sort((a, b) => b.clave.localeCompare(a.clave))
           .map((g) => {
@@ -299,8 +286,8 @@
           if (fecha && v.claveFecha !== fecha) return false;
           if (vendedor && v.vendedor !== vendedor) return false;
           if (q) {
-            const texto = `${v.folio} ${v.id} ${v.vendedor} ${v.metodoPago}`.toLowerCase();
-            if (!texto.includes(q)) return false;
+            const txt = `${v.folio} ${v.id} ${v.vendedor} ${v.metodoPago}`.toLowerCase();
+            if (!txt.includes(q)) return false;
           }
           return true;
         });
@@ -315,11 +302,7 @@
         els.kpiTotal.textContent = CLP(total);
         els.kpiCount.textContent = String(state.filtradas.length);
         els.kpiDays.textContent = String(state.grupos.length);
-
-        const utilidad = total * 0.6;
-        const luzAgua = total * 0.2;
-        const diesel = total * 0.2;
-        els.kpiProv.textContent = `U: ${CLP(utilidad)} · L/A: ${CLP(luzAgua)} · D: ${CLP(diesel)}`;
+        els.kpiProv.textContent = `U: ${CLP(total * 0.6)} · L/A: ${CLP(total * 0.2)} · D: ${CLP(total * 0.2)}`;
       }
 
       function renderGrupos() {
@@ -327,21 +310,20 @@
           els.contenedor.innerHTML = '<div class="card p-4 text-center text-secondary">No hay ventas que coincidan con el filtro.</div>';
           return;
         }
-
         els.contenedor.innerHTML = state.grupos.map((g, i) => {
-          const openAttr = i === 0 ? 'open' : '';
+          const openAttr = i === 0 ? "open" : "";
           const filas = g.ventas.map((v, idx) => `
             <div class="sale-row py-2 d-flex justify-content-between align-items-center gap-2">
               <div>
                 <div class="fw-semibold">#${v.folio} · ${v.vendedor}</div>
-                <div class="small text-secondary">${v.metodoPago}${v.hora ? ` · ${v.hora}` : ''} · ${v.items.length} ítem(s)</div>
+                <div class="small text-secondary">${v.metodoPago}${v.hora ? ` · ${v.hora}` : ""} · ${v.items.length} ítem(s)</div>
               </div>
               <div class="d-flex align-items-center gap-2">
                 <span class="fw-bold">${CLP(v.total)}</span>
                 <button type="button" class="btn btn-outline-light btn-sm" data-grupo="${i}" data-venta="${idx}">Ver</button>
               </div>
             </div>
-          `).join('');
+          `).join("");
 
           return `
             <details class="card mb-2" ${openAttr}>
@@ -359,11 +341,11 @@
               <div class="card-body py-2">${filas}</div>
             </details>
           `;
-        }).join('');
+        }).join("");
       }
 
-      els.contenedor.addEventListener('click', (e) => {
-        const btn = e.target.closest('button[data-grupo][data-venta]');
+      els.contenedor.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-grupo][data-venta]");
         if (!btn) return;
         const g = state.grupos[Number(btn.dataset.grupo)];
         const v = g?.ventas[Number(btn.dataset.venta)];
@@ -373,14 +355,14 @@
         const itemsHtml = v.items.length
           ? `<ul class="list-group list-group-flush mb-3">${v.items.map((it) => `
               <li class="list-group-item bg-dark text-light border-secondary d-flex justify-content-between">
-                <span>${it.nombre ?? it.producto ?? 'Ítem'} × ${it.cantidad ?? it.qty ?? 1}</span>
+                <span>${it.nombre ?? it.producto ?? "Ítem"} × ${it.cantidad ?? it.qty ?? 1}</span>
                 <strong>${CLP((it.precio ?? 0) * (it.cantidad ?? it.qty ?? 1))}</strong>
               </li>
-            `).join('')}</ul>`
+            `).join("")}</ul>`
           : '<p class="text-secondary small">Sin desglose de ítems guardado.</p>';
 
         els.detalleCuerpo.innerHTML = `
-          <div class="mb-2 small text-secondary">Vendedor: <strong class="text-light">${v.vendedor}</strong> · Pago: <strong class="text-light">${v.metodoPago}</strong>${v.hora ? ` · ${v.hora}` : ''}</div>
+          <div class="mb-2 small text-secondary">Vendedor: <strong class="text-light">${v.vendedor}</strong> · Pago: <strong class="text-light">${v.metodoPago}</strong>${v.hora ? ` · ${v.hora}` : ""}</div>
           ${itemsHtml}
           <div class="d-flex justify-content-between border-top border-secondary pt-2 fw-bold">
             <span>Total</span>
@@ -391,14 +373,14 @@
       });
 
       function exportarCsv() {
-        const filas = [['Fecha', 'Hora', 'Folio', 'Vendedor', 'MetodoPago', 'Total']];
+        const filas = [["Fecha", "Hora", "Folio", "Vendedor", "MetodoPago", "Total"]];
         for (const v of state.filtradas) {
           filas.push([v.claveFecha, v.hora, v.folio, v.vendedor, v.metodoPago, v.total]);
         }
-        const csv = filas.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
-        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+        const csv = filas.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+        const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
+        const a = document.createElement("a");
         a.href = url;
         a.download = `historial_oropel_${claveFechaLocal(new Date())}.csv`;
         a.click();
@@ -406,28 +388,33 @@
       }
 
       [els.filtroTexto, els.filtroFecha, els.filtroVendedor].forEach((el) => {
-        el.addEventListener('input', aplicarFiltros);
-        el.addEventListener('change', aplicarFiltros);
+        el.addEventListener("input", aplicarFiltros);
+        el.addEventListener("change", aplicarFiltros);
       });
 
-      els.btnLimpiar.addEventListener('click', () => {
-        els.filtroTexto.value = '';
-        els.filtroFecha.value = '';
-        els.filtroVendedor.value = '';
+      els.btnLimpiar.addEventListener("click", () => {
+        els.filtroTexto.value = "";
+        els.filtroFecha.value = "";
+        els.filtroVendedor.value = "";
         aplicarFiltros();
       });
 
-      els.btnExpandir.addEventListener('click', () => {
-        els.contenedor.querySelectorAll('details').forEach((d) => { d.open = true; });
+      els.btnExpandir.addEventListener("click", () => {
+        els.contenedor.querySelectorAll("details").forEach((d) => { d.open = true; });
       });
 
-      els.btnColapsar.addEventListener('click', () => {
-        els.contenedor.querySelectorAll('details').forEach((d) => { d.open = false; });
+      els.btnColapsar.addEventListener("click", () => {
+        els.contenedor.querySelectorAll("details").forEach((d) => { d.open = false; });
       });
 
-      els.btnExportCsv.addEventListener('click', exportarCsv);
+      els.btnExportCsv.addEventListener("click", exportarCsv);
 
-      window.addEventListener('oropel:ventas-actualizadas', cargarVentas);
+      window.addEventListener("oropel:ventas-actualizadas", cargarVentas);
+      window.addEventListener("oropel:firebase-error", (e) => {
+        const err = e.detail?.err;
+        els.syncStatus.textContent = `Firebase error: ${err?.code || err?.message || "sin permiso"}`;
+      });
+      window.addEventListener("storage", cargarVentas);
       cargarVentas();
     })();
   </script>
