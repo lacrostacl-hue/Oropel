@@ -1,19 +1,20 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101827">
-  <title>Caja POS</title>
+  <title>Caja POS — Sistema Contable</title>
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="styles.css">
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body>
   <header class="topbar">
     <div>
       <h1>Caja <span>POS</span></h1>
-      <small>Ventas e inventario</small>
+      <small>Conectado a Consolidado Precios</small>
     </div>
     <div class="status">
       <span id="connectionDot"></span>
@@ -21,61 +22,162 @@
     </div>
   </header>
 
-  <main>
-    <section class="stats">
-      <article><small>Ventas de hoy</small><strong id="todayTotal">$0</strong></article>
-      <article><small>Transacciones</small><strong id="todayCount">0</strong></article>
-      <article><small>Productos</small><strong id="productCount">0</strong></article>
-    </section>
+  <nav class="tabs">
+    <button class="tab active" data-tab="pos">Caja POS</button>
+    <button class="tab" data-tab="productsTab">Productos / Excel</button>
+    <button class="tab" data-tab="financeTab">Finanzas & F29</button>
+    <button class="tab" data-tab="historyTab">Historial Editable</button>
+  </nav>
 
-    <div class="workspace">
-      <section class="catalog">
-        <div class="section-head">
-          <h2>Productos</h2>
-          <input id="search" type="search" placeholder="Buscar producto o código...">
-        </div>
-        <div id="products" class="products"></div>
+  <main>
+    <!-- ===== TAB 1: CAJA POS ===== -->
+    <div id="pos" class="tab-panel active">
+      <section class="stats">
+        <article><small>Ventas de hoy</small><strong id="todayTotal">$0</strong></article>
+        <article><small>Transacciones</small><strong id="todayCount">0</strong></article>
+        <article><small>Productos</small><strong id="productCount">0</strong></article>
       </section>
 
-      <aside class="cart">
-        <h2>Venta actual</h2>
-        <div id="cartItems" class="cart-items">
-          <p class="empty">Agrega productos para comenzar.</p>
-        </div>
-        <div class="total-line">
-          <span>Total</span>
-          <strong id="cartTotal">$0</strong>
-        </div>
-        <label for="payment">Medio de pago</label>
-        <select id="payment">
-          <option value="Efectivo">Efectivo</option>
-          <option value="Débito">Débito</option>
-          <option value="Crédito">Crédito</option>
-          <option value="Transferencia">Transferencia</option>
-        </select>
-        <button id="sellButton" class="sell-button">Confirmar venta</button>
-        <button id="clearButton" class="clear-button">Vaciar carrito</button>
-      </aside>
+      <div class="workspace">
+        <section class="catalog">
+          <div class="section-head">
+            <h2>Productos</h2>
+            <div class="search-bar">
+              <input id="search" type="search" placeholder="Buscar o pistolear código...">
+              <button id="scanButton" class="btn-accent" type="button">Pistolear</button>
+            </div>
+          </div>
+          <div id="products" class="products"></div>
+        </section>
+
+        <aside class="cart">
+          <h2>Venta actual</h2>
+          <div id="cartItems" class="cart-items">
+            <p class="empty">Agrega o pistolea productos para comenzar.</p>
+          </div>
+          <div class="total-line">
+            <span>Total</span>
+            <strong id="cartTotal">$0</strong>
+          </div>
+          <label for="payment">Medio de pago</label>
+          <select id="payment">
+            <option value="Efectivo">Efectivo</option>
+            <option value="Débito">Débito</option>
+            <option value="Crédito">Crédito</option>
+            <option value="Transferencia">Transferencia</option>
+          </select>
+          <button id="sellButton" class="sell-button">Confirmar venta</button>
+          <button id="clearButton" class="clear-button">Vaciar carrito</button>
+        </aside>
+      </div>
     </div>
 
-    <section class="history">
-      <div class="section-head">
-        <h2>Últimas ventas</h2>
-        <span id="pendingCount" class="pending">0 pendientes</span>
+    <!-- ===== TAB 2: PRODUCTOS / EXCEL ===== -->
+    <div id="productsTab" class="tab-panel">
+      <section class="catalog">
+        <div class="section-head">
+          <h2>Agregar / Editar Producto (sincroniza con Excel)</h2>
+          <button id="syncFromSheetBtn" class="btn-secondary" type="button">Actualizar desde Excel</button>
+        </div>
+        <form id="productForm" class="form-grid">
+          <input id="pId" placeholder="Código de barras (o deja vacío)">
+          <input id="pName" placeholder="Descripción del producto *" required>
+          <select id="pCategory">
+            <option value="Alimentos">Alimentos</option>
+            <option value="Aseo">Aseo</option>
+            <option value="Bebidas">Bebidas</option>
+            <option value="Golosinas">Golosinas</option>
+            <option value="Otros">Otros</option>
+          </select>
+          <input id="pStock" type="number" min="0" step="1" placeholder="Stock *" required>
+          <input id="pCostNet" type="number" min="0" step="1" placeholder="Costo Unit. Neto">
+          <input id="pPrice" type="number" min="0" step="1" placeholder="Precio Venta Unit. *" required>
+          <button type="submit" class="btn-accent">Guardar en POS y Excel</button>
+        </form>
+      </section>
+    </div>
+
+    <!-- ===== TAB 3: FINANZAS & F29 ===== -->
+    <div id="financeTab" class="tab-panel">
+      <section class="stats finance-grid">
+        <article><small>Venta Total Bruta</small><strong id="finSalesGross">$0</strong></article>
+        <article><small>IVA Débito (Ventas)</small><strong id="finIvaSale">$0</strong></article>
+        <article><small>Costo Neto Vendido</small><strong id="finCostNet">$0</strong></article>
+        <article><small>IVA Crédito (Compras)</small><strong id="finIvaBuy">$0</strong></article>
+        <article><small>F29 Estimado</small><strong id="finF29">$0</strong></article>
+        <article><small>Utilidad Neta</small><strong id="finProfit">$0</strong></article>
+      </section>
+
+      <section class="stats" style="margin-top:14px;">
+        <article><small>60% Utilidad Neta</small><strong id="dist60">$0</strong></article>
+        <article><small>20% Agua y Luz</small><strong id="dist20a">$0</strong></article>
+        <article><small>20% Petróleo</small><strong id="dist20b">$0</strong></article>
+      </section>
+
+      <div class="charts-grid">
+        <section class="catalog">
+          <h2>Ventas por Categoría</h2>
+          <canvas id="chartCategory"></canvas>
+        </section>
+        <section class="catalog">
+          <h2>Ventas por Medio de Pago</h2>
+          <canvas id="chartPayment"></canvas>
+        </section>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>Fecha</th><th>Detalle</th><th>Pago</th><th>Total</th><th>Estado</th></tr>
-          </thead>
-          <tbody id="salesHistory"></tbody>
-        </table>
-      </div>
-    </section>
+    </div>
+
+    <!-- ===== TAB 4: HISTORIAL EDITABLE ===== -->
+    <div id="historyTab" class="tab-panel">
+      <section class="history" style="margin-top:0;">
+        <div class="section-head">
+          <h2>Últimas ventas (editable)</h2>
+          <span id="pendingCount" class="pending">0 pendientes</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Fecha</th><th>Detalle</th><th>Pago</th><th>Total</th><th>Estado</th><th>Acciones</th></tr>
+            </thead>
+            <tbody id="salesHistory"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
   </main>
 
-  <div id="toast" class="toast"></div>
+  <!-- MODAL ESCÁNER -->
+  <div id="scannerModal" class="modal">
+    <div class="modal-card">
+      <div class="section-head">
+        <h2>Pistolear código</h2>
+        <button id="closeScanner" class="btn-secondary" type="button">Cerrar</button>
+      </div>
+      <div id="reader"></div>
+      <p class="empty" id="scannerStatus">Apunta la cámara al código de barras.</p>
+    </div>
+  </div>
 
+  <!-- MODAL EDITAR VENTA -->
+  <div id="editSaleModal" class="modal">
+    <div class="modal-card">
+      <h2>Editar venta</h2>
+      <input type="hidden" id="editSaleId">
+      <label for="editSalePayment">Medio de pago</label>
+      <select id="editSalePayment">
+        <option value="Efectivo">Efectivo</option>
+        <option value="Débito">Débito</option>
+        <option value="Crédito">Crédito</option>
+        <option value="Transferencia">Transferencia</option>
+      </select>
+      <div id="editSaleItems" class="cart-items" style="margin-top:12px;"></div>
+      <div class="modal-actions">
+        <button id="saveEditSale" class="btn-accent" type="button">Guardar cambios</button>
+        <button id="cancelEditSale" class="btn-secondary" type="button">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
   <script type="module" src="app.js"></script>
 </body>
 </html>
