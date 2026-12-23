@@ -1,119 +1,435 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>OROPEL POS (Celular) — Historial</title>
-<script src="https://cdn.tailwindcss.com"></script><script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<link rel="stylesheet" href="../styles.css" /></head>
-<body class="mode-mobile"><div class="mobile-shell" style="padding-bottom:76px">
-  
-      <header class="sticky top-0 z-40 bg-gradient-to-b from-sky-800 to-sky-950 text-white px-3 py-2 flex items-center justify-between gap-2 border-b-2 border-slate-900">
-        <div class="flex items-center gap-2 min-w-0">
-          <div class="bg-amber-400 text-slate-950 font-black px-2 py-0.5 rounded text-xs">OROPEL</div>
-          <div class="truncate">
-            <div class="text-sm font-bold leading-tight truncate">Historial y Caja</div>
-            <div id="fb-status" class="text-[10px] text-sky-200 leading-tight truncate">Cargando...</div>
-          </div>
-        </div>
-        <div class="flex items-center gap-1 shrink-0">
-          <span id="user-badge" class="px-2 py-0.5 rounded bg-sky-900/80 border border-sky-400/40 text-[10px] font-bold">👤</span>
-          <button onclick="switchViewMode('pc')" class="px-1.5 py-1 rounded bg-slate-700 text-white text-[10px] font-bold" title="Ir a versión PC">🖥️</button>
-          <button onclick="logoutSession()" class="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-bold">Salir</button>
-        </div>
-      </header>
-  <main class="p-3 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-lg font-black text-slate-900">Historial, Vendedores y Contabilidad (IVA 19% + 60/20/20)</h2>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <select id="month-filter" onchange="renderHistoryPage()" class="bg-white border-2 border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold">
-              <option value="ALL">Mes: Todos</option>
-              <option value="12-2026" selected>Diciembre 2026</option>
-              <option value="11-2026">Noviembre 2026</option>
-            </select>
-            <button onclick="pullState(true)" class="btn-gloss btn-gray px-2.5 py-1.5 text-xs">Recargar</button>
-            <button onclick="exportCSV()" class="btn-gloss btn-blue px-2.5 py-1.5 text-xs">CSV</button>
-            <button onclick="exportJSON()" class="btn-gloss btn-dark px-2.5 py-1.5 text-xs">JSON</button>
-            <button onclick="triggerImportJSON()" class="btn-gloss btn-gray px-2.5 py-1.5 text-xs">Restaurar</button>
-            <input id="json-import-input" type="file" accept="application/json" class="hidden" onchange="importJSON(event)" />
-          </div>
-        </div>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Historial de Ventas · OROPEL POS v12</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+  <style>
+    body { background: #0f172a; color: #e2e8f0; }
+    .card { background: #1e293b; border: 1px solid #334155; color: #e2e8f0; }
+    .card-header { background: #0f172a; border-bottom: 1px solid #334155; }
+    .form-control, .form-select {
+      background: #0f172a; color: #f8fafc; border-color: #475569;
+    }
+    .form-control:focus, .form-select:focus {
+      background: #0f172a; color: #fff; border-color: #38bdf8; box-shadow: none;
+    }
+    details > summary { list-style: none; user-select: none; }
+    details > summary::-webkit-details-marker { display: none; }
+    .sale-row { border-bottom: 1px solid rgba(148, 163, 184, 0.18); }
+    .sale-row:last-child { border-bottom: none; }
+    .kpi-val { font-size: 1.15rem; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="container py-3 py-md-4">
+    <!-- Encabezado -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h1 class="h4 mb-0">Historial de Ventas (Agrupado por Fecha)</h1>
+        <small class="text-secondary" id="syncStatus">Cargando registros...</small>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="../index.html" class="btn btn-outline-light btn-sm">Inicio</a>
+        <a href="./pos.html" class="btn btn-outline-info btn-sm">Caja</a>
+        <a href="./productos.html" class="btn btn-outline-info btn-sm">Productos</a>
+        <button type="button" class="btn btn-outline-success btn-sm" id="btnExportCsv">Exportar CSV</button>
+      </div>
+    </div>
 
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div class="bg-white border-2 border-slate-300 rounded-xl p-3">
-            <div class="flex items-center justify-between"><span class="text-[11px] text-amber-700 font-bold">FONDO DE CAJA</span><button onclick="editOpeningCashModal()" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">Editar</button></div>
-            <div id="kpi-opening" class="text-xl font-black mt-1">$0</div>
-            <div id="kpi-expected" class="text-[11px] text-slate-500">Esperado: $0</div>
-          </div>
-          <div class="bg-white border-2 border-emerald-300 rounded-xl p-3">
-            <div class="text-[11px] text-emerald-700 font-bold">VENTAS HOY</div>
-            <div id="kpi-today" class="text-xl font-black text-emerald-700 mt-1">$0</div>
-            <div id="kpi-today-count" class="text-[11px] text-slate-500">0 tickets</div>
-          </div>
-          <div class="bg-white border-2 border-sky-300 rounded-xl p-3">
-            <div class="text-[11px] text-sky-700 font-bold">ACUMULADAS</div>
-            <div id="kpi-sales" class="text-xl font-black text-sky-700 mt-1">$0</div>
-            <div id="kpi-tickets" class="text-[11px] text-slate-500">0 tickets</div>
-          </div>
-          <div class="bg-white border-2 border-slate-300 rounded-xl p-3">
-            <div class="text-[11px] text-slate-600 font-bold">COSTO ACUM.</div>
-            <div id="kpi-cost" class="text-xl font-black mt-1">$0</div>
-            <div id="kpi-cost-net" class="text-[11px] text-slate-500">Costo neto: $0</div>
-          </div>
+    <!-- Resumen global -->
+    <div class="row g-2 mb-3">
+      <div class="col-6 col-md-3">
+        <div class="card p-3">
+          <div class="small text-secondary">Total Filtrado</div>
+          <div class="kpi-val text-info" id="kpiTotal">$0</div>
         </div>
-
-        <div class="bg-white border-2 border-sky-300 rounded-xl p-3 space-y-2">
-          <h3 class="font-bold text-sm text-sky-900">👤 Resumen de Ventas por Vendedor</h3>
-          <div id="sales-by-seller" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card p-3">
+          <div class="small text-secondary">Ventas</div>
+          <div class="kpi-val" id="kpiCount">0</div>
         </div>
-
-        <div class="grid grid-cols-2 lg:grid-cols-6 gap-2.5">
-          <div class="bg-sky-50 border border-sky-300 rounded-xl p-3"><div class="text-[11px] text-sky-800 font-bold">VENTA NETA</div><div id="dist-net-sales-card" class="text-lg font-black text-sky-900">$0</div><div id="dist-iva-payable" class="text-[10px] text-sky-700">IVA pagar: $0</div></div>
-          <div class="bg-amber-50 border border-amber-300 rounded-xl p-3"><div class="text-[11px] text-amber-800 font-bold">IVA DÉB. 19%</div><div id="dist-iva" class="text-lg font-black text-amber-900">$0</div><div id="dist-iva-credit" class="text-[10px] text-amber-700">IVA créd.: $0</div></div>
-          <div class="bg-white border border-slate-300 rounded-xl p-3"><div class="text-[11px] text-slate-700 font-bold">MARGEN NETO</div><div id="dist-gross" class="text-lg font-black">$0</div><div id="dist-gross-raw" class="text-[10px] text-slate-500">Bruta−Costo: $0</div></div>
-          <div class="bg-white border border-sky-200 rounded-xl p-3"><div class="text-[11px] text-sky-700 font-bold">LUZ/AGUA 20%</div><div id="dist-util" class="text-lg font-black text-sky-700">$0</div><div class="w-full bg-slate-200 h-1.5 rounded-full mt-1 overflow-hidden"><div id="bar-util" class="bg-sky-500 h-1.5" style="width:0%"></div></div><div id="meta-util-txt" class="text-[10px] text-slate-500">0%</div></div>
-          <div class="bg-white border border-purple-200 rounded-xl p-3"><div class="text-[11px] text-purple-700 font-bold">PETRÓLEO 20%</div><div id="dist-fuel" class="text-lg font-black text-purple-700">$0</div><div class="w-full bg-slate-200 h-1.5 rounded-full mt-1 overflow-hidden"><div id="bar-fuel" class="bg-purple-500 h-1.5" style="width:0%"></div></div><div id="meta-fuel-txt" class="text-[10px] text-slate-500">0%</div></div>
-          <div class="bg-emerald-50 border border-emerald-300 rounded-xl p-3"><div class="text-[11px] text-emerald-800 font-bold">LIBRE 60%</div><div id="dist-net" class="text-lg font-black text-emerald-800">$0</div></div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card p-3">
+          <div class="small text-secondary">Días con Venta</div>
+          <div class="kpi-val" id="kpiDays">0</div>
         </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card p-3">
+          <div class="small text-secondary">Provisión 60/20/20</div>
+          <div class="small mt-1" id="kpiProv">U: $0 · L/A: $0 · D: $0</div>
+        </div>
+      </div>
+    </div>
 
-        <div class="bg-white border-2 border-slate-300 rounded-xl p-3 space-y-2">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-bold text-sm text-slate-800">Movimientos de Efectivo</h3>
-            <div class="flex flex-wrap gap-1.5">
-              <select id="mv-type" class="bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 text-xs font-semibold"><option value="IN">IN</option><option value="OUT">OUT</option></select>
-              <input id="mv-amount" type="number" placeholder="Monto" class="bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 text-xs w-24" />
-              <input id="mv-note" placeholder="Motivo" class="bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 text-xs" />
-              <button onclick="addMovement()" class="btn-gloss btn-green px-3 py-1 text-xs">Registrar</button>
+    <!-- Filtros -->
+    <div class="card p-3 mb-3">
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-4">
+          <label class="form-label small text-secondary mb-1">Buscar (folio, vendedor, método)</label>
+          <input type="search" id="filtroTexto" class="form-control form-control-sm" placeholder="Ej: 104, Jano, efectivo..." />
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small text-secondary mb-1">Fecha</label>
+          <input type="date" id="filtroFecha" class="form-control form-control-sm" />
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small text-secondary mb-1">Vendedor</label>
+          <select id="filtroVendedor" class="form-select form-select-sm">
+            <option value="">Todos</option>
+          </select>
+        </div>
+        <div class="col-12 col-md-2 d-flex gap-1">
+          <button type="button" id="btnLimpiar" class="btn btn-secondary btn-sm w-100">Limpiar</button>
+        </div>
+      </div>
+      <div class="d-flex flex-wrap gap-2 mt-2">
+        <button type="button" id="btnExpandirTodo" class="btn btn-outline-secondary btn-sm">Expandir todo</button>
+        <button type="button" id="btnColapsarTodo" class="btn btn-outline-secondary btn-sm">Colapsar todo</button>
+      </div>
+    </div>
+
+    <!-- Contenedor agrupado -->
+    <div id="historialAgrupado"></div>
+  </div>
+
+  <!-- Modal detalle de venta -->
+  <div class="modal fade" id="modalDetalle" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content bg-dark text-light border-secondary">
+        <div class="modal-header border-secondary">
+          <h5 class="modal-title" id="detalleTitulo">Detalle de venta</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="detalleCuerpo"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../app.js"></script>
+  <script>
+    (() => {
+      const CLP = (n) => `$${Math.round(Number(n || 0)).toLocaleString('es-CL')}`;
+
+      const state = {
+        ventas: [],
+        filtradas: [],
+        grupos: []
+      };
+
+      const els = {
+        syncStatus: document.getElementById('syncStatus'),
+        contenedor: document.getElementById('historialAgrupado'),
+        filtroTexto: document.getElementById('filtroTexto'),
+        filtroFecha: document.getElementById('filtroFecha'),
+        filtroVendedor: document.getElementById('filtroVendedor'),
+        btnLimpiar: document.getElementById('btnLimpiar'),
+        btnExpandir: document.getElementById('btnExpandirTodo'),
+        btnColapsar: document.getElementById('btnColapsarTodo'),
+        btnExportCsv: document.getElementById('btnExportCsv'),
+        kpiTotal: document.getElementById('kpiTotal'),
+        kpiCount: document.getElementById('kpiCount'),
+        kpiDays: document.getElementById('kpiDays'),
+        kpiProv: document.getElementById('kpiProv'),
+        detalleTitulo: document.getElementById('detalleTitulo'),
+        detalleCuerpo: document.getElementById('detalleCuerpo')
+      };
+
+      const modalDetalle = new bootstrap.Modal(document.getElementById('modalDetalle'));
+
+      function parsearFecha(raw) {
+        if (!raw) return null;
+        if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? null : raw;
+        if (typeof raw === 'number') {
+          const ms = raw < 1e12 ? raw * 1000 : raw;
+          const d = new Date(ms);
+          return Number.isNaN(d.getTime()) ? null : d;
+        }
+        if (typeof raw === 'object' && typeof raw.seconds === 'number') {
+          return new Date(raw.seconds * 1000);
+        }
+        if (typeof raw === 'string') {
+          const s = raw.trim();
+          // Soporta DD/MM/YYYY o DD/MM/YYYY HH:mm
+          const matchLatam = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?$/);
+          if (matchLatam) {
+            const [, dd, mm, yyyy, hh = '0', min = '0'] = matchLatam;
+            const d = new Date(Number(yyyy), Number(mm) - 1, Number(dd), Number(hh), Number(min));
+            return Number.isNaN(d.getTime()) ? null : d;
+          }
+          const d = new Date(s);
+          return Number.isNaN(d.getTime()) ? null : d;
+        }
+        return null;
+      }
+
+      function claveFechaLocal(date) {
+        if (!date) return 'sin-fecha';
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function tituloFecha(clave) {
+        if (clave === 'sin-fecha') return 'Sin fecha';
+        const hoy = claveFechaLocal(new Date());
+        const ayerDate = new Date();
+        ayerDate.setDate(ayerDate.getDate() - 1);
+        const ayer = claveFechaLocal(ayerDate);
+
+        if (clave === hoy) return 'Hoy';
+        if (clave === ayer) return 'Ayer';
+
+        const [y, m, d] = clave.split('-');
+        const dt = new Date(Number(y), Number(m) - 1, Number(d));
+        const diaSemana = dt.toLocaleDateString('es-CL', { weekday: 'short' });
+        return `${diaSemana.charAt(0).toUpperCase() + diaSemana.slice(1)} ${d}/${m}/${y}`;
+      }
+
+      function normalizarVenta(raw, idx) {
+        const fechaRaw = raw.fecha ?? raw.createdAt ?? raw.timestamp ?? raw.date ?? null;
+        const dt = parsearFecha(fechaRaw);
+        const total = Number(raw.total ?? raw.monto ?? raw.importe ?? 0) || 0;
+        const metodo = String(raw.metodoPago ?? raw.metodo ?? raw.pago ?? 'Efectivo');
+        const vendedor = String(raw.vendedor ?? raw.cajero ?? raw.usuario ?? 'Caja');
+        const hora = raw.hora ?? (dt ? dt.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }) : '');
+        const items = Array.isArray(raw.items) ? raw.items : (Array.isArray(raw.productos) ? raw.productos : []);
+
+        return {
+          id: raw.id ?? raw.folio ?? `V-${idx + 1}`,
+          folio: raw.folio ?? raw.id ?? idx + 1,
+          fechaDate: dt,
+          claveFecha: claveFechaLocal(dt),
+          hora,
+          vendedor,
+          metodoPago: metodo,
+          total,
+          items
+        };
+      }
+
+      function cargarVentas() {
+        let fuente = [];
+        let origen = 'sin datos';
+
+        if (Array.isArray(window.OROPEL_SALES) && window.OROPEL_SALES.length) {
+          fuente = window.OROPEL_SALES;
+          origen = 'memoria (OROPEL_SALES)';
+        } else {
+          const keys = ['oropel_ventas', 'oropel_pos_ventas', 'ventas_pos', 'historial_ventas'];
+          for (const k of keys) {
+            const val = localStorage.getItem(k);
+            if (val) {
+              try {
+                const parsed = JSON.parse(val);
+                const arr = Array.isArray(parsed) ? parsed : Object.values(parsed || {});
+                if (arr.length) {
+                  fuente = arr;
+                  origen = `localStorage (${k})`;
+                  break;
+                }
+              } catch (_) {}
+            }
+          }
+        }
+
+        state.ventas = fuente.map(normalizarVenta);
+        poblarVendedores();
+        aplicarFiltros();
+        els.syncStatus.textContent = `Fuente: ${origen} · ${state.ventas.length} ventas cargadas`;
+      }
+
+      function poblarVendedores() {
+        const actuales = new Set(
+          state.ventas.map((v) => v.vendedor).filter(Boolean)
+        );
+        const sel = els.filtroVendedor;
+        const prev = sel.value;
+        sel.innerHTML = '<option value="">Todos</option>';
+        Array.from(actuales).sort((a, b) => a.localeCompare(b, 'es')).forEach((v) => {
+          const opt = document.createElement('option');
+          opt.value = v;
+          opt.textContent = v;
+          sel.appendChild(opt);
+        });
+        if (actuales.has(prev)) sel.value = prev;
+      }
+
+      function agruparPorFecha(ventas) {
+        const map = new Map();
+        for (const v of ventas) {
+          if (!map.has(v.claveFecha)) {
+            map.set(v.claveFecha, {
+              clave: v.claveFecha,
+              titulo: tituloFecha(v.claveFecha),
+              ventas: [],
+              total: 0,
+              efectivo: 0,
+              otros: 0
+            });
+          }
+          const g = map.get(v.claveFecha);
+          g.ventas.push(v);
+          g.total += v.total;
+          if (/efectivo|cash/i.test(v.metodoPago)) g.efectivo += v.total;
+          else g.otros += v.total;
+        }
+
+        return Array.from(map.values())
+          .sort((a, b) => b.clave.localeCompare(a.clave))
+          .map((g) => {
+            g.ventas.sort((a, b) => (b.fechaDate?.getTime() || 0) - (a.fechaDate?.getTime() || 0));
+            return g;
+          });
+      }
+
+      function aplicarFiltros() {
+        const q = els.filtroTexto.value.trim().toLowerCase();
+        const fecha = els.filtroFecha.value;
+        const vendedor = els.filtroVendedor.value;
+
+        state.filtradas = state.ventas.filter((v) => {
+          if (fecha && v.claveFecha !== fecha) return false;
+          if (vendedor && v.vendedor !== vendedor) return false;
+          if (q) {
+            const texto = `${v.folio} ${v.id} ${v.vendedor} ${v.metodoPago}`.toLowerCase();
+            if (!texto.includes(q)) return false;
+          }
+          return true;
+        });
+
+        state.grupos = agruparPorFecha(state.filtradas);
+        renderKpis();
+        renderGrupos();
+      }
+
+      function renderKpis() {
+        const total = state.filtradas.reduce((acc, v) => acc + v.total, 0);
+        els.kpiTotal.textContent = CLP(total);
+        els.kpiCount.textContent = String(state.filtradas.length);
+        els.kpiDays.textContent = String(state.grupos.length);
+
+        const utilidad = total * 0.6;
+        const luzAgua = total * 0.2;
+        const diesel = total * 0.2;
+        els.kpiProv.textContent = `U: ${CLP(utilidad)} · L/A: ${CLP(luzAgua)} · D: ${CLP(diesel)}`;
+      }
+
+      function renderGrupos() {
+        if (!state.grupos.length) {
+          els.contenedor.innerHTML = '<div class="card p-4 text-center text-secondary">No hay ventas que coincidan con el filtro.</div>';
+          return;
+        }
+
+        els.contenedor.innerHTML = state.grupos.map((g, i) => {
+          const openAttr = i === 0 ? 'open' : '';
+          const filas = g.ventas.map((v, idx) => `
+            <div class="sale-row py-2 d-flex justify-content-between align-items-center gap-2">
+              <div>
+                <div class="fw-semibold">#${v.folio} · ${v.vendedor}</div>
+                <div class="small text-secondary">${v.metodoPago}${v.hora ? ` · ${v.hora}` : ''} · ${v.items.length} ítem(s)</div>
+              </div>
+              <div class="d-flex align-items-center gap-2">
+                <span class="fw-bold">${CLP(v.total)}</span>
+                <button type="button" class="btn btn-outline-light btn-sm" data-grupo="${i}" data-venta="${idx}">Ver</button>
+              </div>
             </div>
-          </div>
-          <div class="overflow-x-auto max-h-48 overflow-y-auto">
-            <table class="w-full text-xs text-left">
-              <thead class="bg-slate-100 border-b border-slate-300 sticky top-0"><tr><th class="py-1.5 px-2">Hora</th><th class="px-2">Vendedor</th><th class="px-2">Tipo</th><th class="px-2">Motivo</th><th class="px-2 text-right">Monto</th></tr></thead>
-              <tbody id="mv-tbody" class="divide-y divide-slate-200"></tbody>
-            </table>
-          </div>
-        </div>
+          `).join('');
 
-        <div class="bg-white border-2 border-slate-300 rounded-xl p-3 space-y-2">
-          <h3 class="font-bold text-sm text-slate-800">Historial de Ventas</h3>
-          <div class="overflow-x-auto">
-            <table class="w-full text-xs text-left">
-              <thead class="bg-slate-100 border-b border-slate-300">
-                <tr>
-                  <th class="py-2 px-2">ID</th><th class="px-2">Fecha</th><th class="px-2">Vendedor</th><th class="px-2">Medio</th>
-                  <th class="px-2">Estado</th><th class="px-2">Nota</th><th class="px-2 text-right">Neta</th>
-                  <th class="px-2 text-right">IVA</th><th class="px-2 text-right">Total</th><th class="px-2 text-right">Pagó/Vuelto</th><th class="px-2 text-right">Acción</th>
-                </tr>
-              </thead>
-              <tbody id="sales-tbody" class="divide-y divide-slate-200"></tbody>
-            </table>
-          </div>
-        </div></main>
-</div>
+          return `
+            <details class="card mb-2" ${openAttr}>
+              <summary class="card-header p-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                  <span class="fw-bold">${g.titulo}</span>
+                  <span class="badge bg-secondary ms-2">${g.ventas.length} venta(s)</span>
+                  <div class="small text-secondary mt-1">Ef: ${CLP(g.efectivo)} · Otros: ${CLP(g.otros)}</div>
+                </div>
+                <div class="text-end">
+                  <div class="fw-bold text-info fs-6">${CLP(g.total)}</div>
+                  <div class="small text-secondary">60/20/20: ${CLP(g.total * 0.6)} / ${CLP(g.total * 0.2)} / ${CLP(g.total * 0.2)}</div>
+                </div>
+              </summary>
+              <div class="card-body py-2">${filas}</div>
+            </details>
+          `;
+        }).join('');
+      }
 
-      <nav class="mobile-bottom-nav" aria-label="Navegación principal">
-        <a href="./pos.html" class="mobile-nav-btn "><span class="text-lg leading-none">🖥️</span><span>Caja</span></a>
-        <a href="./productos.html" class="mobile-nav-btn "><span class="text-lg leading-none">📦</span><span>Productos</span></a>
-        <a href="./historial.html" class="mobile-nav-btn active"><span class="text-lg leading-none">📊</span><span>Historial</span></a>
-        <button type="button" onclick="openBarcodeScanner('pos')" class="mobile-nav-btn mobile-nav-scan"><span class="text-lg leading-none">📷</span><span>Escanear</span></button>
-      </nav><div id="ticket-print-area" class="hidden"></div>
-<script>window.PAGE_ID = 'history';</script><script src="../app.js"></script><script>initAppPage();</script></body></html>
+      els.contenedor.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-grupo][data-venta]');
+        if (!btn) return;
+        const g = state.grupos[Number(btn.dataset.grupo)];
+        const v = g?.ventas[Number(btn.dataset.venta)];
+        if (!v) return;
+
+        els.detalleTitulo.textContent = `Venta #${v.folio} (${g.titulo})`;
+        const itemsHtml = v.items.length
+          ? `<ul class="list-group list-group-flush mb-3">${v.items.map((it) => `
+              <li class="list-group-item bg-dark text-light border-secondary d-flex justify-content-between">
+                <span>${it.nombre ?? it.producto ?? 'Ítem'} × ${it.cantidad ?? it.qty ?? 1}</span>
+                <strong>${CLP((it.precio ?? 0) * (it.cantidad ?? it.qty ?? 1))}</strong>
+              </li>
+            `).join('')}</ul>`
+          : '<p class="text-secondary small">Sin desglose de ítems guardado.</p>';
+
+        els.detalleCuerpo.innerHTML = `
+          <div class="mb-2 small text-secondary">Vendedor: <strong class="text-light">${v.vendedor}</strong> · Pago: <strong class="text-light">${v.metodoPago}</strong>${v.hora ? ` · ${v.hora}` : ''}</div>
+          ${itemsHtml}
+          <div class="d-flex justify-content-between border-top border-secondary pt-2 fw-bold">
+            <span>Total</span>
+            <span class="text-info">${CLP(v.total)}</span>
+          </div>
+        `;
+        modalDetalle.show();
+      });
+
+      function exportarCsv() {
+        const filas = [['Fecha', 'Hora', 'Folio', 'Vendedor', 'MetodoPago', 'Total']];
+        for (const v of state.filtradas) {
+          filas.push([v.claveFecha, v.hora, v.folio, v.vendedor, v.metodoPago, v.total]);
+        }
+        const csv = filas.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `historial_oropel_${claveFechaLocal(new Date())}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      [els.filtroTexto, els.filtroFecha, els.filtroVendedor].forEach((el) => {
+        el.addEventListener('input', aplicarFiltros);
+        el.addEventListener('change', aplicarFiltros);
+      });
+
+      els.btnLimpiar.addEventListener('click', () => {
+        els.filtroTexto.value = '';
+        els.filtroFecha.value = '';
+        els.filtroVendedor.value = '';
+        aplicarFiltros();
+      });
+
+      els.btnExpandir.addEventListener('click', () => {
+        els.contenedor.querySelectorAll('details').forEach((d) => { d.open = true; });
+      });
+
+      els.btnColapsar.addEventListener('click', () => {
+        els.contenedor.querySelectorAll('details').forEach((d) => { d.open = false; });
+      });
+
+      els.btnExportCsv.addEventListener('click', exportarCsv);
+
+      window.addEventListener('oropel:ventas-actualizadas', cargarVentas);
+      cargarVentas();
+    })();
+  </script>
+</body>
+</html>
