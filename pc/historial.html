@@ -273,27 +273,69 @@
         };
       };
 
-      const cargar = () => {
-        let fuente = [], origen = "sin datos";
-        if (Array.isArray(window.OROPEL_SALES) && window.OROPEL_SALES.length) {
-          fuente = window.OROPEL_SALES;
-          origen = window.OROPEL_SALES_SOURCE || "Firebase";
-        } else {
-          for (let i = 0; i < localStorage.length; i++) {
-            try {
-              const p = JSON.parse(localStorage.getItem(localStorage.key(i)));
-              const arr = Array.isArray(p?.sales) ? p.sales : (Array.isArray(p) ? p : null);
-              if (arr?.length) { fuente = arr; origen = "localStorage"; break; }
-            } catch (_) {}
+      const extractSalesArray = (raw) => {
+        if (!raw) return [];
+        if (Array.isArray(raw)) return raw.filter(Boolean);
+        if (typeof raw === "object") {
+          if (Array.isArray(raw.sales)) return raw.sales.filter(Boolean);
+          if (raw.sales && typeof raw.sales === "object") {
+            return Object.entries(raw.sales).map(([id, v]) => ({ id, ...(v || {}) }));
           }
+          return Object.entries(raw).map(([id, v]) => ({ id, ...(v || {}) }));
         }
-        histState.ventas = fuente.filter(Boolean).map(normVenta);
-        const sel = $("filtroVendedor"), prev = sel.value;
-        const sellers = [...new Set(histState.ventas.map(v => v.vendedor))].sort((a,b)=>a.localeCompare(b,"es"));
-        sel.innerHTML = '<option value="">Todos los vendedores</option>' + sellers.map(s=>`<option value="${s}">${s}</option>`).join("");
-        if (sellers.includes(prev)) sel.value = prev;
-        $("syncStatus").textContent = `${origen} · ${histState.ventas.length} ventas cargadas`;
-        aplicar();
+        return [];
+      };
+
+      const fetchFallbackFirebase = async () => {
+        try {
+          const url = (typeof FIREBASE_DB_URL === "string" ? FIREBASE_DB_URL : "https://oropel-46dc5-default-rtdb.firebaseio.com")
+            .replace(/\/+$/, "") + "/oropel_pos.json";
+          const res = await fetch(url, { cache: "no-store" });
+          if (!res.ok) return;
+          const data = await res.json();
+          const arr = extractSalesArray(data?.sales ?? data);
+          if (arr.length) {
+            window.OROPEL_SALES = arr;
+            window.OROPEL_SALES_SOURCE = "Firebase REST";
+            cargar();
+          }
+        } catch (err) {
+          if ($("syncStatus")) $("syncStatus").textContent = "Sin conexión a Firebase · revisando local";
+        }
+      };
+
+      const cargar = () => {
+        try {
+          let fuente = [], origen = "sin datos";
+          if (Array.isArray(window.OROPEL_SALES) && window.OROPEL_SALES.length) {
+            fuente = window.OROPEL_SALES;
+            origen = window.OROPEL_SALES_SOURCE || "Firebase";
+          } else {
+            for (let i = 0; i < localStorage.length; i++) {
+              try {
+                const p = JSON.parse(localStorage.getItem(localStorage.key(i)));
+                const arr = extractSalesArray(p?.sales ?? p);
+                if (arr.length) { fuente = arr; origen = "localStorage"; break; }
+              } catch (_) {}
+            }
+          }
+          histState.ventas = fuente.filter(Boolean).map(normVenta);
+          const sel = $("filtroVendedor");
+          if (sel) {
+            const prev = sel.value;
+            const sellers = [...new Set(histState.ventas.map(v => v.vendedor))].sort((a,b)=>a.localeCompare(b,"es"));
+            sel.innerHTML = '<option value="">Todos los vendedores</option>' + sellers.map(s=>`<option value="${s}">${s}</option>`).join("");
+            if (sellers.includes(prev)) sel.value = prev;
+          }
+          if ($("syncStatus")) {
+            $("syncStatus").textContent = histState.ventas.length
+              ? `${origen} · ${histState.ventas.length} ventas cargadas`
+              : "Sin ventas registradas aún";
+          }
+          aplicar();
+        } catch (err) {
+          if ($("syncStatus")) $("syncStatus").textContent = `Error: ${err.message}`;
+        }
       };
 
       const aplicar = () => {
@@ -492,8 +534,7 @@
       $("btnColapsarTodo").onclick = () => document.querySelectorAll("#historialAgrupado details").forEach(d => d.open = false);
       $("btnExportCsv").onclick = () => {
         const rows = [["Fecha","Hora","Folio","Vendedor","Metodo","Neto","IVA","Costo","Utilidad","Total"], ...histState.filtradas.map(v=>[v.claveFecha,v.hora,v.folio,v.vendedor,v.metodoPago,v.netSales,v.ivaDebit,v.cost,v.profit,v.total])];
-        const csv = rows.map(r=>r.map(c=>`"${String(c??"").replace(/"/g,'""')}"`).join(",")).join("
-");
+        const csv = rows.map(r=>r.map(c=>`"${String(c??"").replace(/"/g,'""')}"`).join(",")).join("\n");
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob(["﻿"+csv],{type:"text/csv;charset=utf-8;"}));
         a.download = `estadisticas_oropel_${claveLocal(new Date())}.csv`;
@@ -503,6 +544,8 @@
       window.addEventListener("oropel:ventas-actualizadas", cargar);
       window.addEventListener("storage", cargar);
       cargar();
+      fetchFallbackFirebase();
+      setTimeout(() => { if (!histState.ventas.length) fetchFallbackFirebase(); }, 1500);
     })();
   </script>
 </body>
