@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>OROPEL POS (Celular) — Historial</title>
+<script src="https://cdn.tailwindcss.com"></script><script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<link rel="stylesheet" href="../styles.css" /></head>
+<body class="mode-mobile"><div class="mobile-shell" style="padding-bottom:76px">
+  
+      <header class="sticky top-0 z-40 bg-gradient-to-b from-sky-800 to-sky-950 text-white px-3 py-2 flex items-center justify-between gap-2 border-b-2 border-slate-900">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="bg-amber-400 text-slate-950 font-black px-2 py-0.5 rounded text-xs">OROPEL</div>
+          <div class="truncate">
+            <div class="text-sm font-bold leading-tight truncate">Historial y Caja</div>
+            <div id="fb-status" class="text-[10px] text-sky-200 leading-tight truncate">Cargando...</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <span id="user-badge" class="px-2 py-0.5 rounded bg-sky-900/80 border border-sky-400/40 text-[10px] font-bold">👤</span>
+          <button onclick="switchViewMode('pc')" class="px-1.5 py-1 rounded bg-slate-700 text-white text-[10px] font-bold" title="Ir a versión PC">🖥️</button>
+          <button onclick="logoutSession()" class="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-bold">Salir</button>
+        </div>
+      </header>
+  <main class="p-3 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-black text-slate-900">Historial, Vendedores y Contabilidad (IVA 19% + 60/20/20)</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <select id="month-filter" onchange="renderHistoryPage()" class="bg-white border-2 border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold">
+              <option value="ALL">Mes: Todos</option>
+              <option value="12-2026" selected>Diciembre 2026</option>
+              <option value="11-2026">Noviembre 2026</option>
+            </select>
+            <button onclick="pullState(true)" class="btn-gloss btn-gray px-2.5 py-1.5 text-xs">Recargar</button>
+            <button onclick="exportCSV()" class="btn-gloss btn-blue px-2.5 py-1.5 text-xs">CSV</button>
+            <button onclick="exportJSON()" class="btn-gloss btn-dark px-2.5 py-1.5 text-xs">JSON</button>
+            <button onclick="triggerImportJSON()" class="btn-gloss btn-gray px-2.5 py-1.5 text-xs">Restaurar</button>
+            <input id="json-import-input" type="file" accept="application/json" class="hidden" onchange="importJSON(event)" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-white border-2 border-slate-300 rounded-xl p-3">
+            <div class="flex items-center justify-between"><span class="text-[11px] text-amber-700 font-bold">FONDO DE CAJA</span><button onclick="editOpeningCashModal()" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">Editar</button></div>
+            <div id="kpi-opening" class="text-xl font-black mt-1">$0</div>
+            <div id="kpi-expected" class="text-[11px] text-slate-500">Esperado: $0</div>
+          </div>
+          <div class="bg-white border-2 border-emerald-300 rounded-xl p-3">
+            <div class="text-[11px] text-emerald-700 font-bold">VENTAS HOY</div>
+            <div id="kpi-today" class="text-xl font-black text-emerald-700 mt-1">$0</div>
+            <div id="kpi-today-count" class="text-[11px] text-slate-500">0 tickets</div>
+          </div>
+          <div class="bg-white border-2 border-sky-300 rounded-xl p-3">
+            <div class="text-[11px] text-sky-700 font-bold">ACUMULADAS</div>
+            <div id="kpi-sales" class="text-xl font-black text-sky-700 mt-1">$0</div>
+            <div id="kpi-tickets" class="text-[11px] text-slate-500">0 tickets</div>
+          </div>
+          <div class="bg-white border-2 border-slate-300 rounded-xl p-3">
+            <div class="text-[11px] text-slate-600 font-bold">COSTO ACUM.</div>
+            <div id="kpi-cost" class="text-xl font-black mt-1">$0</div>
+            <div id="kpi-cost-net" class="text-[11px] text-slate-500">Costo neto: $0</div>
+          </div>
+        </div>
+
+        <div class="bg-white border-2 border-sky-300 rounded-xl p-3 space-y-2">
+          <h3 class="font-bold text-sm text-sky-900">👤 Resumen de Ventas por Vendedor</h3>
+          <div id="sales-by-seller" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-6 gap-2.5">
+          <div class="bg-sky-50 border border-sky-300 rounded-xl p-3"><div class="text-[11px] text-sky-800 font-bold">VENTA NETA</div><div id="dist-net-sales-card" class="text-lg font-black text-sky-900">$0</div><div id="dist-iva-payable" class="text-[10px] text-sky-700">IVA pagar: $0</div></div>
+          <div class="bg-amber-50 border border-amber-300 rounded-xl p-3"><div class="text-[11px] text-amber-800 font-bold">IVA DÉB. 19%</div><div id="dist-iva" class="text-lg font-black text-amber-900">$0</div><div id="dist-iva-credit" class="text-[10px] text-amber-700">IVA créd.: $0</div></div>
+          <div class="bg-white border border-slate-300 rounded-xl p-3"><div class="text-[11px] text-slate-700 font-bold">MARGEN NETO</div><div id="dist-gross" class="text-lg font-black">$0</div><div id="dist-gross-raw" class="text-[10px] text-slate-500">Bruta−Costo: $0</div></div>
+          <div class="bg-white border border-sky-200 rounded-xl p-3"><div class="text-[11px] text-sky-700 font-bold">LUZ/AGUA 20%</div><div id="dist-util" class="text-lg font-black text-sky-700">$0</div><div class="w-full bg-slate-200 h-1.5 rounded-full mt-1 overflow-hidden"><div id="bar-util" class="bg-sky-500 h-1.5" style="width:0%"></div></div><div id="meta-util-txt" class="text-[10px] text-slate-500">0%</div></div>
+          <div class="bg-white border border-purple-200 rounded-xl p-3"><div class="text-[11px] text-purple-700 font-bold">PETRÓLEO 20%</div><div id="dist-fuel" class="text-lg font-black text-purple-700">$0</div><div class="w-full bg-slate-200 h-1.5 rounded-full mt-1 overflow-hidden"><div id="bar-fuel" class="bg-purple-500 h-1.5" style="width:0%"></div></div><div id="meta-fuel-txt" class="text-[10px] text-slate-500">0%</div></div>
+          <div class="bg-emerald-50 border border-emerald-300 rounded-xl p-3"><div class="text-[11px] text-emerald-800 font-bold">LIBRE 60%</div><div id="dist-net" class="text-lg font-black text-emerald-800">$0</div></div>
+        </div>
+
+        <div class="bg-white border-2 border-slate-300 rounded-xl p-3 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-bold text-sm text-slate-800">Movimientos de Efectivo</h3>
+            <div class="flex flex-wrap gap-1.5">
+              <select id="mv-type" class="bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 text-xs font-semibold"><option value="IN">IN</option><option value="OUT">OUT</option></select>
+              <input id="mv-amount" type="number" placeholder="Monto" class="bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 text-xs w-24" />
+              <input id="mv-note" placeholder="Motivo" class="bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 text-xs" />
+              <button onclick="addMovement()" class="btn-gloss btn-green px-3 py-1 text-xs">Registrar</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto max-h-48 overflow-y-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-100 border-b border-slate-300 sticky top-0"><tr><th class="py-1.5 px-2">Hora</th><th class="px-2">Vendedor</th><th class="px-2">Tipo</th><th class="px-2">Motivo</th><th class="px-2 text-right">Monto</th></tr></thead>
+              <tbody id="mv-tbody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white border-2 border-slate-300 rounded-xl p-3 space-y-2">
+          <h3 class="font-bold text-sm text-slate-800">Historial de Ventas</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-100 border-b border-slate-300">
+                <tr>
+                  <th class="py-2 px-2">ID</th><th class="px-2">Fecha</th><th class="px-2">Vendedor</th><th class="px-2">Medio</th>
+                  <th class="px-2">Estado</th><th class="px-2">Nota</th><th class="px-2 text-right">Neta</th>
+                  <th class="px-2 text-right">IVA</th><th class="px-2 text-right">Total</th><th class="px-2 text-right">Pagó/Vuelto</th><th class="px-2 text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="sales-tbody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div></main>
+</div>
+
+      <nav class="mobile-bottom-nav" aria-label="Navegación principal">
+        <a href="./pos.html" class="mobile-nav-btn "><span class="text-lg leading-none">🖥️</span><span>Caja</span></a>
+        <a href="./productos.html" class="mobile-nav-btn "><span class="text-lg leading-none">📦</span><span>Productos</span></a>
+        <a href="./historial.html" class="mobile-nav-btn active"><span class="text-lg leading-none">📊</span><span>Historial</span></a>
+        <button type="button" onclick="openBarcodeScanner('pos')" class="mobile-nav-btn mobile-nav-scan"><span class="text-lg leading-none">📷</span><span>Escanear</span></button>
+      </nav><div id="ticket-print-area" class="hidden"></div>
+<script>window.PAGE_ID = 'history';</script><script src="../app.js"></script><script>initAppPage();</script></body></html>

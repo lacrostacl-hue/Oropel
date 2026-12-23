@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OROPEL POS (PC) — Caja</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <link rel="stylesheet" href="../styles.css" />
+</head>
+<body class="min-h-screen p-2">
+  <div class="max-w-7xl mx-auto pos-bezel">
+    <div class="pos-screen">
+      
+      <header class="bg-gradient-to-b from-sky-800 to-sky-950 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-900">
+        <div class="flex items-center gap-3">
+          <div class="bg-amber-400 text-slate-950 font-black px-2.5 py-1 rounded text-sm tracking-tight shadow">OROPEL</div>
+          <div>
+            <h1 class="text-sm sm:text-base font-bold leading-tight">Terminal PC <span class="text-sky-200 font-mono text-xs">v12</span></h1>
+            <p id="fb-status" class="text-[11px] text-sky-200/90 leading-tight">Iniciando...</p>
+          </div>
+        </div>
+        <nav class="flex items-center gap-1.5">
+          <a href="./pos.html" class="pos-tab-active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border">🖥️ Caja POS</a>
+          <a href="./productos.html" class="pos-tab-idle px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border">📦 Productos</a>
+          <a href="./historial.html" class="pos-tab-idle px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border">📊 Historial</a>
+        </nav>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span id="user-badge" class="px-2.5 py-1 rounded bg-sky-900/80 border border-sky-400/40 text-xs font-bold">👤 —</span>
+          <button onclick="switchViewMode('mobile')" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold" title="Cambiar a versión celular">📱</button>
+          <button onclick="connectBluetoothPrinter()" id="bt-btn" class="px-2.5 py-1 rounded bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold">BT 58mm</button>
+          <button onclick="pushState(true)" class="px-2.5 py-1 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold">Guardar</button>
+          <button onclick="logoutSession()" class="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">Salir</button>
+        </div>
+      </header>
+      <section class="p-3 bg-slate-200/70 space-y-3">
+        <div class="pos-lcd-bar rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-[11px] font-bold text-slate-500 uppercase">Total Ticket</div>
+            <div class="flex items-baseline gap-3">
+              <span id="lcd-total" class="text-3xl font-black text-slate-900">$0</span>
+              <span id="lcd-items-count" class="text-xs font-bold text-sky-700">0 ítems</span>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <div class="bg-white/90 border border-slate-300 rounded px-2.5 py-1">Hoy: <b id="pos-mini-today" class="text-emerald-700 font-mono">$0</b></div>
+            <div class="bg-white/90 border border-slate-300 rounded px-2.5 py-1">Cajón est.: <b id="pos-mini-expected" class="text-slate-900 font-mono">$0</b></div>
+            <div class="bg-white/90 border border-slate-300 rounded px-2.5 py-1">Medio: <b id="pos-mini-method" class="text-sky-700">Efectivo</b></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-12 gap-3">
+          <div class="col-span-4 flex flex-col gap-3">
+            <div class="bg-white border-2 border-slate-400 rounded-lg shadow-inner flex flex-col h-72">
+              <div class="bg-slate-800 text-white text-xs font-bold px-3 py-1.5 flex justify-between items-center">
+                <span>TICKET ACTUAL</span>
+                <button onclick="clearCart()" class="text-rose-300 hover:text-rose-100 text-[11px] underline">Vaciar</button>
+              </div>
+              <div id="cart-items" class="flex-1 overflow-y-auto p-2 space-y-1 text-xs font-mono divide-y divide-slate-200"></div>
+              <div class="bg-slate-100 border-t-2 border-slate-300 px-3 py-2 text-xs font-mono space-y-0.5">
+                <div class="flex justify-between text-slate-600"><span>Neto est.</span><span id="cart-net">$0</span></div>
+                <div class="flex justify-between text-slate-600"><span>IVA 19% incl.</span><span id="cart-iva">$0</span></div>
+                <div class="flex justify-between text-sm font-black text-slate-900 pt-1 border-t border-slate-300"><span>TOTAL</span><span id="cart-total">$0</span></div>
+              </div>
+            </div>
+            <div class="bg-slate-300 border-2 border-slate-400 rounded-xl p-2.5 shadow-inner">
+              <div class="flex items-center justify-between mb-2 bg-white border border-slate-400 rounded px-2.5 py-1 font-mono text-sm">
+                <span class="text-[11px] text-slate-500">CANT / EFECT.:</span>
+                <span id="keypad-buffer" class="font-bold text-slate-900">—</span>
+              </div>
+              <div class="grid grid-cols-4 gap-2">
+                <button type="button" onclick="keypadQtyStep(1)" class="num-key num-key-blue h-11 text-xs">+1</button>
+                <button type="button" onclick="keypadPress('7')" class="num-key h-11">7</button>
+                <button type="button" onclick="keypadPress('8')" class="num-key h-11">8</button>
+                <button type="button" onclick="keypadPress('9')" class="num-key h-11">9</button>
+                <button type="button" onclick="keypadQtyStep(-1)" class="num-key num-key-blue h-11 text-xs">-1</button>
+                <button type="button" onclick="keypadPress('4')" class="num-key h-11">4</button>
+                <button type="button" onclick="keypadPress('5')" class="num-key h-11">5</button>
+                <button type="button" onclick="keypadPress('6')" class="num-key h-11">6</button>
+                <button type="button" onclick="keypadSetQty()" class="num-key num-key-blue h-11 text-[11px]">×QTY</button>
+                <button type="button" onclick="keypadPress('1')" class="num-key h-11">1</button>
+                <button type="button" onclick="keypadPress('2')" class="num-key h-11">2</button>
+                <button type="button" onclick="keypadPress('3')" class="num-key h-11">3</button>
+                <button type="button" onclick="keypadClear()" class="num-key num-key-red h-11">C</button>
+                <button type="button" onclick="keypadPress('0')" class="num-key h-11">0</button>
+                <button type="button" onclick="keypadPress('00')" class="num-key h-11 text-sm">00</button>
+                <button type="button" onclick="cobrarTicket()" class="num-key num-key-blue h-11 text-[11px]">OK</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-span-6 flex flex-col gap-2.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <div id="pos-family-tabs" class="flex flex-wrap gap-1.5 flex-1"></div>
+              <div class="flex items-center gap-1">
+                <input id="prod-search" oninput="renderPosProducts()" onkeydown="handleSearchKeydown(event)" placeholder="Pistola / Buscar (/)..." class="bg-white border-2 border-slate-400 rounded-lg px-2.5 py-1 text-xs font-semibold w-44 focus:outline-none focus:border-sky-600" />
+                <button type="button" onclick="openBarcodeScanner('pos')" class="btn-gloss btn-blue px-2.5 py-1 text-xs">📷</button>
+              </div>
+            </div>
+            <div id="pos-products-grid" class="grid grid-cols-3 xl:grid-cols-4 gap-2 content-start bg-white/80 border-2 border-slate-300 rounded-xl p-2.5 min-h-[420px]"></div>
+            <div class="flex items-center justify-between text-[11px] text-slate-600 px-1">
+              <span>Teclas: <kbd class="px-1 bg-white border rounded font-mono">123</kbd> <kbd class="px-1 bg-white border rounded font-mono">QWE</kbd> <kbd class="px-1 bg-white border rounded font-mono">ASD</kbd> <kbd class="px-1 bg-white border rounded font-mono">ZXC</kbd> · <kbd class="px-1 bg-white border rounded font-mono">/</kbd> buscar · <kbd class="px-1 bg-white border rounded font-mono">Enter</kbd> cobrar</span>
+              <label class="flex items-center gap-1 font-semibold cursor-pointer"><input id="hotkeys-enabled" type="checkbox" checked /> Atajos</label>
+            </div>
+          </div>
+
+          <div class="col-span-2 flex flex-col gap-2">
+            <button type="button" onclick="printLastSale()" class="btn-gloss btn-orange py-2.5 px-2 text-xs uppercase">🧾 Reimprimir</button>
+            <button type="button" onclick="setPaymentMethod('Efectivo')" id="pay-method-efectivo" class="btn-gloss btn-blue py-2.5 px-2 text-xs uppercase ring-2 ring-sky-900">💵 Efectivo</button>
+            <button type="button" onclick="setPaymentMethod('Débito')" id="pay-method-debito" class="btn-gloss btn-gray py-2.5 px-2 text-xs uppercase">💳 Débito</button>
+            <button type="button" onclick="setPaymentMethod('Transferencia')" id="pay-method-transferencia" class="btn-gloss btn-gray py-2.5 px-2 text-xs uppercase">📲 Transf.</button>
+            <div class="my-1 border-t border-slate-400"></div>
+            <button type="button" onclick="voidLastItem()" class="btn-gloss btn-red py-2.5 px-2 text-xs uppercase">↩ Quitar ítem</button>
+            <button type="button" onclick="clearCart()" class="btn-gloss btn-red py-2.5 px-2 text-xs uppercase">✖ Cancelar</button>
+            <button type="button" onclick="cerrarCajaModal()" class="btn-gloss btn-dark py-2.5 px-2 text-xs uppercase">🔒 Cierre Caja</button>
+            <label class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg px-2 py-1.5 cursor-pointer mt-auto">
+              <input id="auto-print-bt" type="checkbox" checked /> Auto-imprimir 58mm
+            </label>
+            <button type="button" onclick="cobrarTicket()" class="btn-gloss btn-green py-4 px-2 text-sm uppercase tracking-wide">✅ COBRAR</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+  
+  <div id="barcode-modal" class="hidden fixed inset-0 z-[99999] bg-black/80 flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl border-2 border-slate-800">
+      <div class="bg-slate-900 text-white px-4 py-2.5 flex items-center justify-between">
+        <span class="font-bold text-sm" id="barcode-modal-title">📷 Escanear Código de Barra</span>
+        <button type="button" onclick="closeBarcodeScanner()" class="text-rose-400 hover:text-rose-200 font-bold text-lg leading-none">✕</button>
+      </div>
+      <div class="p-3 space-y-2">
+        <div class="flex items-center gap-1.5">
+          <select id="barcode-camera-select" onchange="switchBarcodeCamera(this.value)" class="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-semibold">
+            <option value="">Cámara trasera automática</option>
+          </select>
+          <button type="button" onclick="toggleBarcodeMirror()" id="btn-cam-mirror" class="px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold border border-slate-300">⇄ Espejo</button>
+          <button type="button" onclick="rotateBarcodeVideo()" id="btn-cam-rotate" class="px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold border border-slate-300">↻ 0°</button>
+        </div>
+        <div id="barcode-reader" class="w-full rounded-lg overflow-hidden bg-slate-100 min-h-[220px]"></div>
+        <p id="barcode-status" class="text-[11px] text-center text-slate-600">Apunta al código de barra...</p>
+        <button type="button" onclick="closeBarcodeScanner()" class="w-full btn-gloss btn-red py-2 text-xs">Cancelar</button>
+      </div>
+    </div>
+  </div>
+  <div id="ticket-print-area" class="hidden"></div>
+
+  <script>window.PAGE_ID = 'pos';</script>
+  <script src="../app.js"></script>
+  <script>initAppPage();</script>
+</body>
+</html>
