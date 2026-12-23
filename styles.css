@@ -1,0 +1,131 @@
+
+:root {
+  color-scheme: dark;
+  --bg: #0b1120;
+  --panel: #131e30;
+  --panel2: #1b2940;
+  --text: #edf3fc;
+  --muted: #9aabc2;
+  --accent: #4ade80;
+  --border: #293950;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Arial, sans-serif;
+}
+.topbar {
+  padding: 18px 5%;
+  background: #101827;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+h1 { margin: 0; font-size: 25px; }
+h1 span { color: var(--accent); }
+small { color: var(--muted); }
+.status { display: flex; align-items: center; gap: 9px; font-size: 13px; }
+#connectionDot { width: 9px; height: 9px; border-radius: 50%; background: orange; }
+main { max-width: 1400px; margin: auto; padding: 24px 5%; }
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 22px;
+}
+.stats article, .catalog, .cart, .history {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 18px;
+}
+.stats strong { display: block; font-size: 25px; margin-top: 9px; }
+.workspace { display: grid; grid-template-columns: 1fr 340px; gap: 18px; }
+.section-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+h2 { font-size: 19px; margin: 0 0 16px; }
+input, select {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 11px;
+  min-width: 0;
+}
+#search { width: min(300px, 60%); }
+.products {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+  gap: 12px;
+}
+.product {
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--text);
+}
+.product:hover { border-color: var(--accent); }
+.product strong { display: block; margin: 9px 0; }
+.product small { display: block; }
+.product .price { color: var(--accent); font-size: 18px; font-weight: bold; }
+.cart { align-self: start; }
+.cart-items { min-height: 100px; }
+.cart-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.cart-row small { display: block; margin-top: 5px; }
+.qty { display: flex; align-items: center; gap: 8px; }
+.qty button {
+  width: 27px; height: 27px; border: 0; border-radius: 6px;
+  background: var(--panel2); color: white; cursor: pointer;
+}
+.total-line {
+  display: flex; justify-content: space-between;
+  border-top: 1px solid var(--border);
+  padding: 18px 0; margin-top: 12px;
+}
+.total-line strong { font-size: 24px; color: var(--accent); }
+.cart label { display: block; color: var(--muted); margin: 8px 0; }
+.cart select { width: 100%; }
+button { cursor: pointer; }
+.sell-button, .clear-button {
+  width: 100%; padding: 13px; border: 0; border-radius: 8px;
+  margin-top: 12px; font-weight: bold;
+}
+.sell-button { background: var(--accent); color: #082012; }
+.clear-button { background: var(--panel2); color: var(--text); }
+.history { margin-top: 20px; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th, td { padding: 12px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th { color: var(--muted); font-size: 12px; }
+.pending { color: #fbbf24; font-size: 13px; }
+.empty { color: var(--muted); text-align: center; padding: 25px 0; }
+.toast {
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+  background: #24364e; padding: 12px 18px; border-radius: 9px;
+  display: none; z-index: 5;
+}
+@media (max-width: 850px) {
+  .workspace { grid-template-columns: 1fr; }
+  .cart { order: -1; }
+}
+@media (max-width: 520px) {
+  main { padding: 15px 12px; }
+  .stats { gap: 7px; }
+  .stats article { padding: 11px; }
+  .stats strong { font-size: 18px; }
+  .stats small { font-size: 11px; }
+  .section-head { align-items: flex-start; flex-direction: column; }
+  #search { width: 100%; }
+  .products { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

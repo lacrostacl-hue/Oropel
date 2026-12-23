@@ -1,0 +1,81 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>Caja POS</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Caja <span>POS</span></h1>
+      <small>Ventas e inventario</small>
+    </div>
+    <div class="status">
+      <span id="connectionDot"></span>
+      <span id="connectionText">Iniciando...</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="stats">
+      <article><small>Ventas de hoy</small><strong id="todayTotal">$0</strong></article>
+      <article><small>Transacciones</small><strong id="todayCount">0</strong></article>
+      <article><small>Productos</small><strong id="productCount">0</strong></article>
+    </section>
+
+    <div class="workspace">
+      <section class="catalog">
+        <div class="section-head">
+          <h2>Productos</h2>
+          <input id="search" type="search" placeholder="Buscar producto o código...">
+        </div>
+        <div id="products" class="products"></div>
+      </section>
+
+      <aside class="cart">
+        <h2>Venta actual</h2>
+        <div id="cartItems" class="cart-items">
+          <p class="empty">Agrega productos para comenzar.</p>
+        </div>
+        <div class="total-line">
+          <span>Total</span>
+          <strong id="cartTotal">$0</strong>
+        </div>
+        <label for="payment">Medio de pago</label>
+        <select id="payment">
+          <option value="Efectivo">Efectivo</option>
+          <option value="Débito">Débito</option>
+          <option value="Crédito">Crédito</option>
+          <option value="Transferencia">Transferencia</option>
+        </select>
+        <button id="sellButton" class="sell-button">Confirmar venta</button>
+        <button id="clearButton" class="clear-button">Vaciar carrito</button>
+      </aside>
+    </div>
+
+    <section class="history">
+      <div class="section-head">
+        <h2>Últimas ventas</h2>
+        <span id="pendingCount" class="pending">0 pendientes</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Fecha</th><th>Detalle</th><th>Pago</th><th>Total</th><th>Estado</th></tr>
+          </thead>
+          <tbody id="salesHistory"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
