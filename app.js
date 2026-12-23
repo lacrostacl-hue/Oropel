@@ -114,6 +114,14 @@ function getDateParts(date = new Date()) {
   return { isoDate: `${yyyy}-${mm}-${dd}`, monthKey: `${mm}-${yyyy}`, display: date.toLocaleString('es-CL') };
 }
 
+function toLocalIsoDate(date) {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '';
+  const yyyy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
 function parseSaleDate(raw) {
   if (!raw) return null;
   if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? null : raw;
@@ -126,6 +134,11 @@ function parseSaleDate(raw) {
   }
   if (typeof raw === 'string') {
     const s = raw.trim();
+    const isoOnly = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (isoOnly) {
+      const [, yyyy, mm, dd] = isoOnly;
+      return new Date(Number(yyyy), Number(mm) - 1, Number(dd), 12, 0, 0);
+    }
     const m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:,?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
     if (m) {
       const [, dd, mm, yyyy, hh = '0', min = '0', sec = '0'] = m;
@@ -136,6 +149,15 @@ function parseSaleDate(raw) {
     if (!Number.isNaN(iso.getTime())) return iso;
   }
   return null;
+}
+
+function getSaleIsoDate(sale) {
+  if (!sale || typeof sale !== 'object') return 'sin-fecha';
+  if (typeof sale.isoDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sale.isoDate.trim())) {
+    return sale.isoDate.trim();
+  }
+  const dt = parseSaleDate(sale.date || sale.createdAt || sale.timestamp || sale.isoDate);
+  return dt ? toLocalIsoDate(dt) : 'sin-fecha';
 }
 
 function formatDayHeading(isoDate) {
@@ -169,8 +191,8 @@ function computeSaleAccounting(total, cost) {
 function normalizeSalesArray(arr) {
   if (!Array.isArray(arr)) return [];
   return arr.filter(Boolean).map(s => {
-    const dt = parseSaleDate(s.isoDate || s.date || s.createdAt || s.timestamp);
-    const isoDate = s.isoDate || (dt ? getDateParts(dt).isoDate : 'sin-fecha');
+    const isoDate = getSaleIsoDate(s);
+    const dt = parseSaleDate(isoDate !== 'sin-fecha' ? isoDate : (s.date || s.createdAt || s.timestamp));
     const monthKey = s.monthKey || (dt ? getDateParts(dt).monthKey : '');
     return {
       ...s,
@@ -750,7 +772,8 @@ function renderHistoryPage() {
   }
 
   const filtered = allSales.filter(s => {
-    if (dateFilter && s.isoDate !== dateFilter) return false;
+    const saleIso = getSaleIsoDate(s);
+    if (dateFilter && saleIso !== dateFilter) return false;
     if (sellerFilter && (s.cashier || 'Sin asignar') !== sellerFilter) return false;
     if (statusFilter !== 'ALL' && s.status !== statusFilter) return false;
     if (q) {
@@ -767,7 +790,7 @@ function renderHistoryPage() {
 
   const map = new Map();
   filtered.forEach(s => {
-    const key = s.isoDate || 'sin-fecha';
+    const key = getSaleIsoDate(s);
     if (!map.has(key)) map.set(key, { isoDate: key, title: formatDayHeading(key), sales: [], total: 0, count: 0 });
     const g = map.get(key);
     g.sales.push(s);
