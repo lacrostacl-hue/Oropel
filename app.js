@@ -1014,3 +1014,34 @@ function initAppPage() {
   window.addEventListener('online', () => { if (isDirty) pushState(false); else pullState(false); });
   setInterval(() => { if (isDirty && navigator.onLine) pushState(false); else pullState(false); }, 15000);
 }
+
+
+async function editSaleRecord(saleId, updates) {
+  const s = (state.sales || []).find(x => String(x.id) === String(saleId));
+  if (!s) return false;
+  const total = Math.max(0, Number(updates.total ?? s.total) || 0);
+  const cost = Math.max(0, Number(updates.cost ?? s.cost) || 0);
+  const acc = computeSaleAccounting(total, cost);
+  s.method = String(updates.method || s.method || 'Efectivo');
+  s.cashier = String(updates.cashier || s.cashier || 'Sin asignar');
+  s.vendedor = s.cashier;
+  s.metodoPago = s.method;
+  s.total = total;
+  s.cost = cost;
+  s.netSales = acc.netSales;
+  s.netCost = acc.netCost;
+  s.iva = acc.iva;
+  s.ivaCredit = acc.ivaCredit;
+  s.ivaPayable = acc.ivaPayable;
+  s.profit = acc.profit;
+  s.utility = acc.utility;
+  s.fuel = acc.fuel;
+  s.net = acc.net;
+  s.updatedAt = new Date().toISOString();
+  state.sales = normalizeSalesArray(state.sales);
+  window.OROPEL_SALES = state.sales;
+  saveLocal(true);
+  renderPage();
+  await pushState(true);
+  return true;
+}
