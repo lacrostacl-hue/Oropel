@@ -531,7 +531,7 @@
                   <div class="flex items-center gap-3 font-mono">
                     <span class="text-slate-400 hidden sm:inline">Neto ${CLP(v.netSales)} · IVA ${CLP(v.ivaDebit)} · Util ${CLP(v.profit)}</span>
                     <strong class="text-sm text-white">${CLP(v.total)}</strong>
-                    <button type="button" class="btn" data-g="${gi}" data-v="${vi}">Ver</button><button type="button" class="btn text-sky-300 border-sky-500/40" data-edit-g="${gi}" data-edit-v="${vi}">Editar</button>
+                    <button type="button" class="btn" data-g="${gi}" data-v="${vi}">Ver</button><button type="button" class="btn text-sky-300 border-sky-500/40" data-edit-g="${gi}" data-edit-v="${vi}">Editar</button><button type="button" class="btn text-amber-300 border-amber-500/40" data-void-g="${gi}" data-void-v="${vi}">${v.status==="ANULADA" ? "Activar" : "Anular"}</button>
                   </div>
                 </div>
               `).join("")}
@@ -623,6 +623,32 @@
         }
         closeEditModal();
         aplicar();
+      });
+
+
+      const toggleSaleVoidInHistory = async (gi, vi) => {
+        const g = histState.grupos[gi], v = g?.ventas[vi];
+        if (!v) return;
+        const nextStatus = v.status === "ANULADA" ? "ACTIVA" : "ANULADA";
+        const ok = confirm(`¿Cambiar venta #${v.folio} a ${nextStatus}?`);
+        if (!ok) return;
+        v.status = nextStatus;
+
+        if (window.state && Array.isArray(window.state.sales)) {
+          const rec = window.state.sales.find(x => String(x.id) === String(v.id));
+          if (rec) rec.status = nextStatus;
+          if (typeof saveLocal === "function") saveLocal(true);
+          if (typeof pushState === "function") await pushState(false);
+        }
+        if (Array.isArray(window.OROPEL_SALES)) {
+          const rec2 = window.OROPEL_SALES.find(x => String(x.id) === String(v.id));
+          if (rec2) rec2.status = nextStatus;
+        }
+        aplicar();
+      };
+      $("historialAgrupado").addEventListener("click", (e) => {
+        const vbtn = e.target.closest("button[data-void-g]");
+        if (vbtn) toggleSaleVoidInHistory(+vbtn.dataset.voidG, +vbtn.dataset.voidV);
       });
 
       window.addEventListener("oropel:ventas-actualizadas", cargar);
