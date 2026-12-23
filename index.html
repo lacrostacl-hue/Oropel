@@ -6,6 +6,8 @@
   <title>OROPEL POS — Iniciar Sesión</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body class="min-h-screen flex items-center justify-center p-4 bg-slate-900">
@@ -48,6 +50,7 @@
     </div>
   </div>
 
+  <script src="./firebase-init.js"></script>
   <script src="./app.js"></script>
   <script>
     let chosenMode = detectDeviceMode();
@@ -80,8 +83,7 @@
     async function doLogin() {
       const uid = document.getElementById('login-user').value;
       const pin = document.getElementById('login-pin').value.trim();
-      const users = ensureUsers(state.users);
-      const user = users.find(u => u.id === uid);
+      const user = ensureUsers(state.users).find(u => u.id === uid);
       if (!user) return;
       if (String(user.pin) !== pin) {
         return openSwal({ icon: 'error', title: 'PIN incorrecto', text: 'Revisa tu clave e inténtalo de nuevo.' });
@@ -90,17 +92,10 @@
       window.location.href = `./${chosenMode}/pos.html`;
     }
 
-    // If already logged in, redirect to chosen version
-    const existing = getSession();
-    if (existing && existing.name) {
-      const mode = existing.viewMode || detectDeviceMode();
-      window.location.replace(`./${mode}/pos.html`);
-    } else {
-      loadLocal();
-      populateUsers();
-      selectMode(chosenMode);
-      pullState(false).then(populateUsers);
-    }
+    loadLocal();
+    populateUsers();
+    selectMode(chosenMode);
+    pullState(false).then(populateUsers);
   </script>
 </body>
 </html>

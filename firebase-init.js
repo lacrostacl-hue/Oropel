@@ -10,7 +10,7 @@
   };
 
   if (!window.firebase) {
-    console.error("Firebase SDK compat no está cargado antes de firebase-init.js");
+    console.warn("Firebase SDK compat no está cargado; se usará REST/local fallback.");
     return;
   }
 
@@ -34,11 +34,19 @@
     }));
   }
 
+  function extraerVentas(ruta, val) {
+    if (!val) return [];
+    if ((ruta === "oropel_pos" || ruta === "oropel_pos_v12") && typeof val === "object" && !Array.isArray(val)) {
+      return normalizarLista(val.sales);
+    }
+    return normalizarLista(val);
+  }
+
   function escucharNodoVentas(ruta) {
     db.ref(ruta).on(
       "value",
       (snap) => {
-        const lista = normalizarLista(snap.val());
+        const lista = extraerVentas(ruta, snap.val());
         if (lista.length || !Array.isArray(window.OROPEL_SALES) || !window.OROPEL_SALES.length) {
           window.OROPEL_SALES = lista;
           window.OROPEL_SALES_SOURCE = `Firebase (${ruta})`;
@@ -57,7 +65,13 @@
     );
   }
 
-  // Rutas candidatas en Realtime Database; ajusta si usas otro nodo
-  const rutasCandidatas = ["ventas", "oropel/ventas", "pos/ventas", "historial"];
+  const rutasCandidatas = [
+    "oropel_pos/sales",
+    "oropel_pos",
+    "ventas",
+    "oropel/ventas",
+    "pos/ventas",
+    "historial"
+  ];
   rutasCandidatas.forEach(escucharNodoVentas);
 })();
