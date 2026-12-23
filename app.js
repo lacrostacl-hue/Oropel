@@ -345,7 +345,7 @@ async function pullState(showToast = false) {
         families: Array.isArray(data.families) ? data.families : state.families,
         products: Array.isArray(data.products) ? data.products : state.products,
         movements: Array.isArray(data.movements) ? data.movements : state.movements,
-        sales: isDirty ? normalizeSalesArray(mergeById(state.sales, remoteSales)) : remoteSales
+        sales: isDirty ? normalizeSalesArray(mergeById(state.sales, remoteSales)) : normalizeSalesArray(mergeById(state.sales.filter(s => s.updatedAt), remoteSales))
       };
       window.OROPEL_SALES = state.sales;
       window.OROPEL_SALES_SOURCE = 'Firebase (oropel_pos)';
@@ -1043,5 +1043,56 @@ async function editSaleRecord(saleId, updates) {
   saveLocal(true);
   renderPage();
   await pushState(true);
+  return true;
+}
+
+
+async function setSaleStatusRecord(saleId, nextStatus) {
+  if (!Array.isArray(state.sales) || !state.sales.length) {
+    loadLocal();
+  }
+  const normalized = nextStatus === "ANULADA" ? "ANULADA" : "ACTIVA";
+  let rec = (state.sales || []).find(x => String(x.id) === String(saleId));
+  if (!rec && Array.isArray(window.OROPEL_SALES)) {
+    const found = window.OROPEL_SALES.find(x => String(x.id) === String(saleId));
+    if (found) {
+      rec = { ...found, status: normalized };
+      state.sales.unshift(rec);
+    }
+  } else if (rec) {
+    rec.status = normalized;
+  }
+  rec.updatedAt = new Date().toISOString();
+  state.sales = normalizeSalesArray(state.sales);
+  window.OROPEL_SALES = state.sales;
+  saveLocal(true);
+
+  if (navigator.onLine) {
+    try {
+      const url = `${FIREBASE_DB_URL.replace(/\/+$/, '')}/${FIREBASE_ROOT}.json`;
+      const g = await fetch(url, { cache: "no-store" });
+      if (g.ok) {
+        const remote = await g.json();
+        if (remote && typeof remote === "object") {
+          const remoteSales = Array.isArray(remote.sales) ? remote.sales : Object.values(remote.sales || {});
+          const merged = mergeById(state.sales, remoteSales).map(item =>
+            String(item.id) === String(saleId) ? { ...item, status: normalized, updatedAt: rec.updatedAt } : item
+          );
+          state.sales = normalizeSalesArray(merged).sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
+          window.OROPEL_SALES = state.sales;
+          await fetch(url, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...remote, ...state, sales: state.sales, updatedAt: new Date().toISOString() })
+          });
+          isDirty = false;
+          lastSyncedAt = new Date().toLocaleTimeString("es-CL");
+          saveLocal(false);
+        }
+      }
+    } catch (_) {}
+  }
+  if (typeof renderPage === "function") renderPage();
+  window.dispatchEvent(new CustomEvent("oropel:ventas-actualizadas", { detail: { lista: state.sales } }));
   return true;
 }

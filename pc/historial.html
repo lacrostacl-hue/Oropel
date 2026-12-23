@@ -345,7 +345,21 @@
       const cargar = () => {
         try {
           let fuente = [], origen = "sin datos";
-          if (Array.isArray(window.OROPEL_SALES) && window.OROPEL_SALES.length) {
+          let localDirtySales = null;
+          try {
+            const rawLocal = localStorage.getItem("oropel_pos_live_v10");
+            if (rawLocal) {
+              const parsedLocal = JSON.parse(rawLocal);
+              if (parsedLocal && parsedLocal._dirty && Array.isArray(parsedLocal.sales)) {
+                localDirtySales = parsedLocal.sales;
+              }
+            }
+          } catch (_) {}
+
+          if (localDirtySales && localDirtySales.length) {
+            fuente = localDirtySales;
+            origen = "localStorage (pendiente)";
+          } else if (Array.isArray(window.OROPEL_SALES) && window.OROPEL_SALES.length) {
             fuente = window.OROPEL_SALES;
             origen = window.OROPEL_SALES_SOURCE || "Firebase";
           } else {
@@ -633,18 +647,14 @@
         const ok = confirm(`¿Cambiar venta #${v.folio} a ${nextStatus}?`);
         if (!ok) return;
         v.status = nextStatus;
-
-        if (window.state && Array.isArray(window.state.sales)) {
-          const rec = window.state.sales.find(x => String(x.id) === String(v.id));
-          if (rec) rec.status = nextStatus;
-          if (typeof saveLocal === "function") saveLocal(true);
-          if (typeof pushState === "function") await pushState(false);
+        if (typeof setSaleStatusRecord === "function") {
+          await setSaleStatusRecord(v.id, nextStatus);
         }
         if (Array.isArray(window.OROPEL_SALES)) {
           const rec2 = window.OROPEL_SALES.find(x => String(x.id) === String(v.id));
           if (rec2) rec2.status = nextStatus;
         }
-        aplicar();
+        cargar();
       };
       $("historialAgrupado").addEventListener("click", (e) => {
         const vbtn = e.target.closest("button[data-void-g]");

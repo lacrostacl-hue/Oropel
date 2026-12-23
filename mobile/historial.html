@@ -22,12 +22,12 @@
       background: var(--bg);
       color: var(--text);
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      padding-bottom: 28px;
+      padding-bottom: 84px;
     }
     .m-topbar {
       position: sticky; top: 0; z-index: 20;
       backdrop-filter: blur(12px);
-      background: rgba(11, 17, 32, 0.88);
+      background: rgba(11, 17, 32, 0.9);
       border-bottom: 1px solid var(--border);
       padding: 12px 14px;
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -48,47 +48,24 @@
     }
     .m-btn-accent { border-color: rgba(56, 189, 248, 0.45); color: var(--accent); }
     .m-wrap { max-width: 640px; margin: 0 auto; padding: 12px 14px; display: grid; gap: 12px; }
-    .m-kpis {
-      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
-    }
-    .m-kpi {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 11px 12px;
-    }
+    .m-kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .m-kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 11px 12px; }
     .m-kpi-lbl { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
     .m-kpi-val { font-size: 1.2rem; font-weight: 800; color: var(--ok); margin-top: 2px; }
     .m-kpi-sub { font-size: 0.72rem; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .m-searchbar { display: flex; gap: 8px; align-items: center; }
     .m-input, .m-select {
-      width: 100%;
-      background: var(--surface);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 12px;
-      font-size: 0.9rem;
+      width: 100%; background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; font-size: 0.9rem;
     }
     .m-filters {
-      display: none;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 10px;
+      display: none; grid-template-columns: 1fr 1fr; gap: 8px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 10px;
     }
     .m-filters.open { display: grid; }
-    .m-day {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      overflow: hidden;
-    }
+    .m-day { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
     .m-day > summary {
-      list-style: none; cursor: pointer;
-      padding: 13px 14px;
+      list-style: none; cursor: pointer; padding: 13px 14px;
       display: flex; justify-content: space-between; align-items: center; gap: 10px;
     }
     .m-day > summary::-webkit-details-marker { display: none; }
@@ -96,24 +73,32 @@
     .m-day-meta { font-size: 0.72rem; color: var(--muted); }
     .m-rows { border-top: 1px solid var(--border); padding: 4px 14px; }
     .m-row {
-      padding: 11px 0;
-      border-bottom: 1px solid var(--border);
+      padding: 11px 0; border-bottom: 1px solid var(--border);
       display: flex; justify-content: space-between; align-items: center; gap: 10px;
     }
     .m-row:last-child { border-bottom: none; }
     .m-modal-backdrop {
-      position: fixed; inset: 0; z-index: 50;
-      background: rgba(2, 6, 23, 0.75);
+      position: fixed; inset: 0; z-index: 60; background: rgba(2, 6, 23, 0.75);
       display: none; align-items: flex-end; justify-content: center;
     }
     .m-modal-backdrop.open { display: flex; }
     .m-sheet {
-      width: 100%; max-width: 640px;
-      background: var(--surface);
+      width: 100%; max-width: 640px; background: var(--surface);
       border-top-left-radius: 20px; border-top-right-radius: 20px;
-      border: 1px solid var(--border);
-      padding: 16px; max-height: 82dvh; overflow: auto;
+      border: 1px solid var(--border); padding: 16px; max-height: 82dvh; overflow: auto;
     }
+    .m-nav {
+      position: fixed; left: 50%; transform: translateX(-50%); bottom: 0;
+      width: 100%; max-width: 560px; height: 62px; z-index: 50;
+      background: #090e1a; border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr); padding: 5px 6px; gap: 4px;
+    }
+    .m-nav-item {
+      border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; color: var(--muted); text-decoration: none;
+    }
+    .m-nav-item.active { color: var(--accent); background: rgba(56, 189, 248, 0.12); }
+    .m-nav-scan { background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%); color: #061322 !important; border: 0; }
   </style>
 </head>
 <body class="m-hist">
@@ -123,8 +108,7 @@
       <div class="m-sub" id="syncStatus">Cargando...</div>
     </div>
     <div class="m-actions">
-      <a class="m-btn m-btn-accent" href="./pos.html">Caja</a>
-      <a class="m-btn" href="./productos.html">Prod.</a>
+      <button class="m-btn" onclick="switchViewMode('pc')" type="button">PC</button>
       <button class="m-btn" id="btnExportCsv" type="button">CSV</button>
     </div>
   </header>
@@ -168,6 +152,13 @@
       <div id="detalleCuerpo"></div>
     </div>
   </div>
+
+  <nav class="m-nav">
+    <a href="./pos.html" class="m-nav-item"><span>🖥️</span><span>Caja</span></a>
+    <a href="./productos.html" class="m-nav-item"><span>📦</span><span>Productos</span></a>
+    <a href="./historial.html" class="m-nav-item active"><span>📊</span><span>Historial</span></a>
+    <button type="button" onclick="window.location.href='./pos.html'" class="m-nav-item m-nav-scan"><span>📷</span><span>Escanear</span></button>
+  </nav>
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
