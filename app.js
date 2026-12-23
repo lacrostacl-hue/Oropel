@@ -1,4 +1,4 @@
-/* OROPEL POS v12 — Multi-Página, Dual PC/Celular, Sesión de Vendedor y Agrupación por Fecha */
+/* OROPEL POS v12 — Multi-Página, Dual PC/Celular, Sesión de Vendedor, Agrupación por Fecha y Escáner con Alta */
 const FIREBASE_DB_URL = 'https://oropel-46dc5-default-rtdb.firebaseio.com';
 const FIREBASE_ROOT = 'oropel_pos';
 const LOCAL_KEY = 'oropel_pos_live_v10';
@@ -531,7 +531,12 @@ async function deleteFamily(id) {
 }
 
 async function openAddProductModal(prefillBarcode = "") {
-  const opts = (state.families || []).map(f => `<option value="${f.id}">${f.icon || ''} ${f.name}</option>`).join('');
+  const families = Array.isArray(state.families) && state.families.length
+    ? state.families
+    : [{ id: 'fam_general', name: 'General', icon: '📦' }];
+  const opts = families.map(f => `<option value="${f.id}">${f.icon || ''} ${f.name}</option>`).join('');
+  const safeCode = String(prefillBarcode || '').trim();
+
   const r = await openSwal({
     title: 'Nuevo Producto',
     html: `
@@ -542,16 +547,28 @@ async function openAddProductModal(prefillBarcode = "") {
         <input id="p-cost" type="number" class="swal2-input m-0 w-full" placeholder="Costo unitario" />
         <input id="p-stock" type="number" class="swal2-input m-0 w-full" value="20" />
         <input id="p-key" class="swal2-input m-0 w-full" maxlength="2" placeholder="Tecla rápida" />
-        <input id="p-barcode" class="swal2-input m-0 w-full" value="${String(prefillBarcode || '').replace(/"/g, '&quot;')}" placeholder="Código de barra" />
+        <input id="p-barcode" class="swal2-input m-0 w-full" value="${safeCode.replace(/"/g, '&quot;')}" placeholder="Código de barra" />
       </div>
     `,
-    showCancelButton: true, confirmButtonText: 'Guardar'
+    showCancelButton: true, confirmButtonText: 'Guardar',
+    preConfirm: () => {
+      const name = document.getElementById('p-name').value.trim();
+      const price = Number(document.getElementById('p-price').value) || 0;
+      if (!name) { Swal.showValidationMessage('Ingresa el nombre del producto'); return false; }
+      if (price <= 0) { Swal.showValidationMessage('Ingresa un precio de venta mayor a 0'); return false; }
+      return true;
+    }
   });
   if (!r.isConfirmed) return;
+
+  if (!Array.isArray(state.families) || !state.families.length) {
+    state.families = families;
+  }
+
   const name = document.getElementById('p-name').value.trim();
   const price = Number(document.getElementById('p-price').value) || 0;
-  if (!name || price <= 0) return;
-  state.products.push({
+  const barcode = document.getElementById('p-barcode').value.trim();
+  const newProd = {
     id: 'p_' + Date.now(),
     name,
     familyId: document.getElementById('p-fam').value,
@@ -559,9 +576,11 @@ async function openAddProductModal(prefillBarcode = "") {
     cost: Number(document.getElementById('p-cost').value) || 0,
     stock: Number(document.getElementById('p-stock').value) || 0,
     key: document.getElementById('p-key').value.trim().toUpperCase(),
-    barcode: document.getElementById('p-barcode').value.trim()
-  });
+    barcode
+  };
+  state.products.push(newProd);
   saveLocal(true); renderPage(); pushState(true);
+  return newProd;
 }
 
 async function openEditProductModal(id) {
@@ -722,7 +741,6 @@ function renderHistoryPage() {
 
   const allSales = normalizeSalesArray(state.sales);
 
-  // Poblar selector de vendedores
   const selSeller = document.getElementById('hist-seller');
   if (selSeller) {
     const prev = selSeller.value;
@@ -823,33 +841,135 @@ function renderPage() {
   renderHistoryPage();
 }
 
-function handleSearchKeydown(e) {
-  if (e.key === 'Enter') {
-    const q = e.target.value.trim().toLowerCase();
-    const match = (state.products || []).find(p => String(p.barcode || '').toLowerCase() === q || String(p.name || '').toLowerCase().includes(q));
-    if (match) { addToCart(match.id); e.target.value = ''; renderPosProducts(); }
+function findProductByBarcode(code) {
+  const clean = String(code || '').trim();
+  if (!clean) return null;
+  const products = state.products || [];
+  let match = products.find(p => String(p.barcode || '').trim() === clean);
+  if (match) return match;
+  const noZeros = clean.replace(/^0+/, '');
+  if (noZeros) {
+    match = products.find(p => String(p.barcode || '').trim().replace(/^0+/, '') === noZeros);
+  }
+  return match || null;
+}
+
+async function handleSearchKeydown(e) {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  const q = e.target.value.trim();
+  if (!q) return;
+
+  const byCode = findProductByBarcode(q);
+  if (byCode) {
+    addToCart(byCode.id);
+    e.target.value = '';
+    renderPosProducts();
+    return;
+  }
+
+  const byName = (state.products || []).find(p => String(p.name || '').toLowerCase().includes(q.toLowerCase()));
+  if (byName) {
+    addToCart(byName.id);
+    e.target.value = '';
+    renderPosProducts();
+    return;
+  }
+
+  if (/^[0-9A-Za-z\-]{4,}$/.test(q)) {
+    const r = await openSwal({
+      icon: 'question',
+      title: 'Código no encontrado',
+      html: `No existe producto con <code>${q}</code>.<br/>¿Quieres crearlo ahora?`,
+      showCancelButton: true,
+      confirmButtonText: '➕ Crear producto',
+      cancelButtonText: 'Cancelar'
+    });
+    if (r.isConfirmed) {
+      const created = await openAddProductModal(q);
+      if (created) {
+        addToCart(created.id);
+        e.target.value = '';
+      }
+    }
   }
 }
 
-/* Escáner cámara trasera */
+/* Escáner cámara trasera + pistola */
 let html5QrScanner = null;
+let isHandlingScan = false;
+
+async function handleScannedBarcode(code) {
+  const clean = String(code || '').trim();
+  if (!clean || isHandlingScan) return;
+  isHandlingScan = true;
+  try {
+    await closeBarcodeScanner();
+    const match = findProductByBarcode(clean);
+    if (match) {
+      addToCart(match.id);
+      const searchInp = document.getElementById('prod-search');
+      if (searchInp) searchInp.value = '';
+      renderPosProducts();
+      await openSwal({
+        icon: 'success',
+        title: match.name,
+        text: `Agregado al ticket (${clp(match.price)})`,
+        timer: 900,
+        showConfirmButton: false
+      });
+      return;
+    }
+
+    const r = await openSwal({
+      icon: 'question',
+      title: 'Código no registrado',
+      html: `No se encontró producto con <code>${clean}</code>.<br/>¿Quieres crearlo ahora?`,
+      showCancelButton: true,
+      confirmButtonText: '➕ Crear producto',
+      cancelButtonText: 'Cerrar',
+      confirmButtonColor: '#16a34a'
+    });
+    if (r.isConfirmed) {
+      const created = await openAddProductModal(clean);
+      if (created) addToCart(created.id);
+    }
+  } finally {
+    isHandlingScan = false;
+  }
+}
+
 async function openBarcodeScanner() {
   const modal = document.getElementById('barcode-modal');
   if (modal) modal.classList.remove('hidden');
-  if (typeof Html5Qrcode === 'undefined') return;
+  isHandlingScan = false;
+  if (typeof Html5Qrcode === 'undefined') {
+    await openSwal({ icon: 'error', title: 'Escáner no disponible', text: 'No cargó html5-qrcode.' });
+    return;
+  }
+  if (html5QrScanner) await closeBarcodeScanner();
   html5QrScanner = new Html5Qrcode('barcode-reader');
   try {
-    await html5QrScanner.start({ facingMode: 'environment' }, { fps: 12 }, (code) => {
-      closeBarcodeScanner();
-      const match = (state.products || []).find(p => String(p.barcode || '').trim() === String(code || '').trim());
-      if (match) addToCart(match.id);
-    }, () => {});
-  } catch (_) {}
+    await html5QrScanner.start(
+      { facingMode: 'environment' },
+      { fps: 12, qrbox: { width: 250, height: 140 } },
+      (decodedText) => { handleScannedBarcode(decodedText); },
+      () => {}
+    );
+  } catch (err) {
+    await closeBarcodeScanner();
+    await openSwal({ icon: 'warning', title: 'Cámara no disponible', text: err?.message || 'Revisa permisos en HTTPS.' });
+  }
 }
+
 async function closeBarcodeScanner() {
   const modal = document.getElementById('barcode-modal');
   if (modal) modal.classList.add('hidden');
-  if (html5QrScanner) { try { await html5QrScanner.stop(); } catch (_) {} html5QrScanner = null; }
+  if (html5QrScanner) {
+    try { await html5QrScanner.stop(); } catch (_) {}
+    try { await html5QrScanner.clear(); } catch (_) {}
+    html5QrScanner = null;
+  }
 }
 function toggleMobileTicket() { document.getElementById('mobile-ticket-card')?.scrollIntoView({ behavior: 'smooth' }); }
 
