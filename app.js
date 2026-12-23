@@ -1,10 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-import { getDatabase, ref, get, onValue, runTransaction, set, remove } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
+import { getDatabase, ref, onValue, runTransaction, set, remove } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
 
-/* =========================================
-   1. CONFIGURACIÓN
-========================================= */
 const SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbz8oN5foAd_h_RR6DrSSHbJfZXFn911myzIUXGkStLiJVEOHVkEvLAlQdeuNLGvcyDR/exec";
 
 const firebaseConfig = {
@@ -42,9 +39,17 @@ const escapeHTML = v => String(v ?? "").replace(/[&<>"']/g, c => ({
 }[c]));
 const createId = () => (crypto.randomUUID ? crypto.randomUUID() : "sale-" + Date.now() + "-" + Math.random().toString(36).slice(2));
 
-/* =========================================
-   2. INDEXEDDB LOCAL
-========================================= */
+const scannerModal = new bootstrap.Modal($("scannerModal"));
+const editSaleModal = new bootstrap.Modal($("editSaleModal"));
+const widgetModal = new bootstrap.Modal($("widgetModal"));
+const bsToast = new bootstrap.Toast($("toast"), { delay: 3500 });
+
+function notify(msg) {
+  $("toastMsg").textContent = msg;
+  bsToast.show();
+}
+
+/* IndexedDB */
 const localDBPromise = new Promise((resolve, reject) => {
   const req = indexedDB.open(DB_NAME, 1);
   req.onupgradeneeded = () => {
@@ -54,137 +59,108 @@ const localDBPromise = new Promise((resolve, reject) => {
   req.onerror = () => reject(req.error);
 });
 
-async function localGet(key) {
-  const dbLocal = await localDBPromise;
-  return new Promise((resolve, reject) => {
-    const req = dbLocal.transaction(STORE_NAME).objectStore(STORE_NAME).get(key);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+const localGet = async key => {
+  const d = await localDBPromise;
+  return new Promise((res, rej) => {
+    const r = d.transaction(STORE_NAME).objectStore(STORE_NAME).get(key);
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
   });
-}
+};
 
-async function localSet(key, value) {
-  const dbLocal = await localDBPromise;
-  return new Promise((resolve, reject) => {
-    const tx = dbLocal.transaction(STORE_NAME, "readwrite");
-    tx.objectStore(STORE_NAME).put(value, key);
-    tx.oncomplete = resolve;
-    tx.onerror = () => reject(tx.error);
+const localSet = async (key, val) => {
+  const d = await localDBPromise;
+  return new Promise((res, rej) => {
+    const tx = d.transaction(STORE_NAME, "readwrite");
+    tx.objectStore(STORE_NAME).put(val, key);
+    tx.oncomplete = res;
+    tx.onerror = () => rej(tx.error);
   });
-}
+};
 
-let toastTimer;
-function notify(msg) {
-  const t = $("toast");
-  if (!t) return;
-  t.textContent = msg;
-  t.style.display = "block";
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.style.display = "none"; }, 3800);
-}
-
-/* =========================================
-   3. SINCRONIZACIÓN CON GOOGLE SHEETS
-========================================= */
+/* Google Sheets */
 async function syncProductsFromSheet() {
   if (!SHEETS_API_URL.startsWith("http")) return;
   try {
-    const res = await fetch(`${SHEETS_API_URL}?action=products`);
-    const data = await res.json();
+    const data = await (await fetch(`${SHEETS_API_URL}?action=products`)).json();
     if (!data.ok || !Array.isArray(data.products)) return;
-
     products = data.products;
     await localSet("products", products);
-
     if (authReady) {
       const obj = {};
       products.forEach(p => { obj[p.id] = p; });
       await set(ref(db, "products"), obj);
     }
     render();
-    notify(`Excel sincronizado: ${products.length} productos.`);
-  } catch (err) {
-    console.error("Error leyendo Excel:", err);
-    notify("No se pudo leer Google Sheets.");
+    notify(`Excel sincronizado (${products.length} ítems).`);
+  } catch (_) {
+    notify("No se pudo sincronizar con Excel.");
   }
 }
 
-async function pushProductToSheet(product) {
-  if (!SHEETS_API_URL.startsWith("http")) return;
-  await fetch(SHEETS_API_URL, {
-    method: "POST",
-    body: JSON.stringify({ action: "upsertProduct", product })
-  });
-}
+const postSheet = payload => SHEETS_API_URL.startsWith("http")
+  ? fetch(SHEETS_API_URL, { method: "POST", body: JSON.stringify(payload) }).catch(() => {})
+  : Promise.resolve();
 
-async function pushSaleToSheet(sale) {
-  if (!SHEETS_API_URL.startsWith("http")) return;
-  await fetch(SHEETS_API_URL, {
-    method: "POST",
-    body: JSON.stringify({ action: "upsertSale", sale })
-  });
-}
-
-async function deleteSaleFromSheet(id) {
-  if (!SHEETS_API_URL.startsWith("http")) return;
-  await fetch(SHEETS_API_URL, {
-    method: "POST",
-    body: JSON.stringify({ action: "deleteSale", id })
-  });
-}
-
-/* =========================================
-   4. RENDER PRODUCTOS Y CARRITO
-========================================= */
+/* Render Catálogo & Carrito */
 function renderProducts() {
-  const container = $("products");
-  if (!container) return;
   const q = ($("search").value || "").trim().toLowerCase();
-  container.innerHTML = "";
+  const wrap = $("products");
+  wrap.innerHTML = "";
 
   products
     .filter(p => p.name.toLowerCase().includes(q) || String(p.id).toLowerCase().includes(q) || String(p.category || "").toLowerCase().includes(q))
     .forEach(p => {
       const btn = document.createElement("button");
-      btn.className = "product";
+      btn.type = "button";
+      btn.className = "product-tile";
       btn.disabled = Number(p.stock || 0) <= 0;
       btn.innerHTML = `
-        <small>${escapeHTML(p.id)} · ${escapeHTML(p.category || "")}</small>
-        <strong>${escapeHTML(p.name)}</strong>
-        <span class="price">${money(p.price)}</span>
-        <small>Stock: ${Number(p.stock || 0)}</small>
+        <div class="d-flex justify-content-between gap-1 mb-1">
+          <span class="badge text-bg-dark border border-secondary-subtle">${escapeHTML(p.category || "Otros")}</span>
+          <small class="text-secondary">${Number(p.stock || 0)} u.</small>
+        </div>
+        <div class="fw-semibold small text-truncate" title="${escapeHTML(p.name)}">${escapeHTML(p.name)}</div>
+        <div class="price mt-2">${money(p.price)}</div>
+        <small class="text-secondary d-block text-truncate">${escapeHTML(p.id)}</small>
       `;
       btn.addEventListener("click", () => addToCart(p.id));
-      container.appendChild(btn);
+      wrap.appendChild(btn);
     });
 
   $("productCount").textContent = products.length;
 }
 
 function renderCart() {
-  const container = $("cartItems");
-  if (!container) return;
-  container.innerHTML = cart.length ? "" : `<p class="empty">Agrega o pistolea productos para comenzar.</p>`;
-
+  const wrap = $("cartItems");
+  if (!cart.length) {
+    wrap.innerHTML = `<p class="text-secondary text-center py-4 mb-0">Agrega o pistolea productos para comenzar.</p>`;
+    $("cartTotal").textContent = "$0";
+    return;
+  }
+  wrap.innerHTML = "";
   let total = 0;
-  cart.forEach(item => {
-    const p = products.find(x => x.id === item.id);
-    if (!p) return;
-    total += Number(p.price) * item.qty;
 
+  cart.forEach(it => {
+    const p = products.find(x => x.id === it.id);
+    if (!p) return;
+    total += Number(p.price) * it.qty;
     const row = document.createElement("div");
-    row.className = "cart-row";
+    row.className = "d-flex justify-content-between align-items-center py-2 border-bottom border-secondary-subtle";
     row.innerHTML = `
-      <div><strong>${escapeHTML(p.name)}</strong><small>${money(p.price)} c/u</small></div>
-      <div class="qty">
-        <button data-a="minus">−</button>
-        <span>${item.qty}</span>
-        <button data-a="plus">+</button>
+      <div class="me-2 overflow-hidden">
+        <div class="fw-semibold small text-truncate">${escapeHTML(p.name)}</div>
+        <small class="text-secondary">${money(p.price)} c/u</small>
+      </div>
+      <div class="btn-group btn-group-sm">
+        <button class="btn btn-outline-secondary" data-d="-1">−</button>
+        <button class="btn btn-dark disabled" style="min-width:34px;">${it.qty}</button>
+        <button class="btn btn-outline-secondary" data-d="1">+</button>
       </div>
     `;
-    row.querySelector('[data-a="minus"]').addEventListener("click", () => changeQty(item.id, -1));
-    row.querySelector('[data-a="plus"]').addEventListener("click", () => changeQty(item.id, 1));
-    container.appendChild(row);
+    row.querySelector('[data-d="-1"]').addEventListener("click", () => changeQty(p.id, -1));
+    row.querySelector('[data-d="1"]').addEventListener("click", () => changeQty(p.id, 1));
+    wrap.appendChild(row);
   });
 
   $("cartTotal").textContent = money(total);
@@ -214,20 +190,14 @@ function changeQty(id, delta) {
   renderCart();
 }
 
-/* =========================================
-   5. FINANZAS, F29, 60/20/20 Y GRÁFICOS
-========================================= */
-function renderFinance() {
+/* Finanzas & Gráficos interactivos */
+function computeMetrics() {
   const today = new Date().toLocaleDateString("sv-SE");
   const todaySales = salesCache.filter(s => String(s.date || "").slice(0, 10) === today);
-  $("todayTotal").textContent = money(todaySales.reduce((a, s) => a + Number(s.total || 0), 0));
-  $("todayCount").textContent = todaySales.length;
+  const todayTotal = todaySales.reduce((a, s) => a + Number(s.total || 0), 0);
 
-  let salesGross = 0;
-  let costNet = 0;
-  const byCat = {};
-  const byPay = {};
-
+  let salesGross = 0, costNet = 0;
+  const byCat = {}, byPay = {};
   salesCache.forEach(s => {
     const t = Number(s.total || 0);
     salesGross += t;
@@ -240,75 +210,131 @@ function renderFinance() {
   });
 
   const ivaSale = Math.round(salesGross * 19 / 119);
-  const salesNet = salesGross - ivaSale;
   const ivaBuy = Math.round(costNet * 0.19);
   const f29 = ivaSale - ivaBuy;
-  const profit = salesNet - costNet;
-
-  $("finSalesGross").textContent = money(salesGross);
-  $("finIvaSale").textContent = money(ivaSale);
-  $("finCostNet").textContent = money(costNet);
-  $("finIvaBuy").textContent = money(ivaBuy);
-  $("finF29").textContent = money(f29);
-  $("finProfit").textContent = money(profit);
-
+  const profit = (salesGross - ivaSale) - costNet;
   const base = Math.max(0, profit);
-  $("dist60").textContent = money(base * 0.60);
-  $("dist20a").textContent = money(base * 0.20);
-  $("dist20b").textContent = money(base * 0.20);
 
-  if (typeof Chart !== "undefined") {
-    const catCtx = $("chartCategory");
-    if (chartCat) chartCat.destroy();
-    chartCat = new Chart(catCtx, {
-      type: "doughnut",
-      data: {
-        labels: Object.keys(byCat),
-        datasets: [{ data: Object.values(byCat), backgroundColor: ["#4ade80", "#38bdf8", "#fbbf24", "#f87171", "#a78bfa"] }]
-      }
-    });
-
-    const payCtx = $("chartPayment");
-    if (chartPay) chartPay.destroy();
-    chartPay = new Chart(payCtx, {
-      type: "bar",
-      data: {
-        labels: Object.keys(byPay),
-        datasets: [{ label: "CLP", data: Object.values(byPay), backgroundColor: "#4ade80" }]
-      },
-      options: { plugins: { legend: { display: false } } }
-    });
-  }
+  return { todaySales, todayTotal, salesGross, costNet, ivaSale, ivaBuy, f29, profit, base, byCat, byPay };
 }
 
-/* =========================================
-   6. HISTORIAL EDITABLE
-========================================= */
+function renderFinance() {
+  const m = computeMetrics();
+  $("todayTotal").textContent = money(m.todayTotal);
+  $("todayCount").textContent = m.todaySales.length;
+  $("widgetProfit60").textContent = money(m.base * 0.60);
+
+  $("finSalesGross").textContent = money(m.salesGross);
+  $("finIvaSale").textContent = money(m.ivaSale);
+  $("finCostNet").textContent = money(m.costNet);
+  $("finIvaBuy").textContent = money(m.ivaBuy);
+  $("finF29").textContent = money(m.f29);
+  $("finProfit").textContent = money(m.profit);
+
+  $("dist60").textContent = money(m.base * 0.60);
+  $("dist20a").textContent = money(m.base * 0.20);
+  $("dist20b").textContent = money(m.base * 0.20);
+
+  if (typeof Chart === "undefined") return;
+  chartCat?.destroy();
+  chartPay?.destroy();
+
+  const catLabels = Object.keys(m.byCat);
+  chartCat = new Chart($("chartCategory"), {
+    type: "doughnut",
+    data: {
+      labels: catLabels,
+      datasets: [{ data: Object.values(m.byCat), backgroundColor: ["#4ade80", "#38bdf8", "#fbbf24", "#f87171", "#a78bfa"] }]
+    },
+    options: {
+      onClick: (_, els) => {
+        if (!els.length) return;
+        $("search").value = catLabels[els[0].index];
+        document.querySelector('[data-bs-target="#tab-pos"]').click();
+        renderProducts();
+      }
+    }
+  });
+
+  chartPay = new Chart($("chartPayment"), {
+    type: "bar",
+    data: {
+      labels: Object.keys(m.byPay),
+      datasets: [{ label: "CLP", data: Object.values(m.byPay), backgroundColor: "#4ade80", borderRadius: 6 }]
+    },
+    options: { plugins: { legend: { display: false } } }
+  });
+}
+
+/* Widgets clicables */
+document.querySelectorAll("[data-widget]").forEach(el => {
+  el.addEventListener("click", () => {
+    const m = computeMetrics();
+    const type = el.dataset.widget;
+    let title = "Detalle";
+    let body = "";
+
+    if (type === "today") {
+      title = "Desglose de ventas de hoy";
+      body = `<p class="text-secondary">Total hoy: <strong class="text-accent">${money(m.todayTotal)}</strong> en ${m.todaySales.length} boletas.</p>` +
+        `<ul class="list-group list-group-flush">${m.todaySales.map(s => `<li class="list-group-item bg-transparent text-light d-flex justify-content-between"><span>${escapeHTML(s.payment)} · ${new Date(s.date).toLocaleTimeString("es-CL")}</span><strong>${money(s.total)}</strong></li>`).join("") || "<li class='list-group-item bg-transparent text-secondary'>Sin ventas hoy.</li>"}</ul>`;
+    } else if (type === "tx") {
+      const avg = m.todaySales.length ? m.todayTotal / m.todaySales.length : 0;
+      title = "Métricas de transacciones";
+      body = `<p>Ticket promedio hoy: <strong class="text-info">${money(avg)}</strong></p>` +
+        Object.entries(m.byPay).map(([k, v]) => `<div class="d-flex justify-content-between py-1"><span>${escapeHTML(k)}</span><strong>${money(v)}</strong></div>`).join("");
+    } else if (type === "stock") {
+      const invValue = products.reduce((a, p) => a + Number(p.stock || 0) * Number(p.price || 0), 0);
+      const zeroStock = products.filter(p => Number(p.stock || 0) <= 0);
+      title = "Salud del inventario (Excel)";
+      body = `<p>Valorización a precio venta: <strong class="text-accent">${money(invValue)}</strong></p>` +
+        `<p>Productos sin stock: <strong class="text-warning">${zeroStock.length}</strong></p>` +
+        `<div class="small text-secondary">${zeroStock.map(p => escapeHTML(p.name)).join(", ") || "Todo con stock."}</div>`;
+    } else if (type === "split") {
+      title = "Distribución automática 60 / 20 / 20";
+      body = `<div class="vstack gap-2">
+        <div class="d-flex justify-content-between"><span>60% Utilidad Neta</span><strong class="text-accent">${money(m.base * 0.60)}</strong></div>
+        <div class="d-flex justify-content-between"><span>20% Agua y Luz</span><strong class="text-info">${money(m.base * 0.20)}</strong></div>
+        <div class="d-flex justify-content-between"><span>20% Petróleo</span><strong class="text-warning">${money(m.base * 0.20)}</strong></div>
+      </div>`;
+    } else if (type === "f29") {
+      title = "Resumen F29 Estimado";
+      body = `<div class="vstack gap-2">
+        <div class="d-flex justify-content-between"><span>IVA Débito (19/119 venta)</span><strong>${money(m.ivaSale)}</strong></div>
+        <div class="d-flex justify-content-between"><span>IVA Crédito (19% costo neto)</span><strong>${money(m.ivaBuy)}</strong></div>
+        <hr class="border-secondary-subtle my-1">
+        <div class="d-flex justify-content-between fs-5"><span>F29 Estimado</span><strong class="text-warning">${money(m.f29)}</strong></div>
+      </div>`;
+    }
+
+    $("widgetModalTitle").textContent = title;
+    $("widgetModalBody").innerHTML = body;
+    widgetModal.show();
+  });
+});
+
+/* Historial Editable + CSV */
 function renderHistory() {
   const tbody = $("salesHistory");
-  if (!tbody) return;
   tbody.innerHTML = "";
-
-  const ordered = salesCache.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  ordered.forEach(s => {
+  salesCache.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).forEach(s => {
     const tr = document.createElement("tr");
     const detail = (s.items || []).map(it => `${it.name} × ${it.qty}`).join(", ");
     tr.innerHTML = `
-      <td>${new Date(s.date).toLocaleString("es-CL")}</td>
-      <td>${escapeHTML(detail)}</td>
-      <td>${escapeHTML(s.payment)}</td>
-      <td>${money(s.total)}</td>
-      <td>${s.synced ? "Sincronizada" : "Pendiente"}</td>
-      <td>
-        <button class="btn-secondary btn-sm" data-edit="${escapeHTML(s.id)}">Editar</button>
-        <button class="btn-danger" data-del="${escapeHTML(s.id)}">Eliminar</button>
+      <td class="small">${new Date(s.date).toLocaleString("es-CL")}</td>
+      <td class="small">${escapeHTML(detail)}</td>
+      <td><span class="badge text-bg-dark border border-secondary-subtle">${escapeHTML(s.payment)}</span></td>
+      <td class="fw-bold text-accent">${money(s.total)}</td>
+      <td><span class="badge ${s.synced ? "text-bg-success" : "text-bg-warning"}">${s.synced ? "Sincronizada" : "Pendiente"}</span></td>
+      <td class="text-nowrap">
+        <button class="btn btn-sm btn-outline-light me-1" data-edit="${escapeHTML(s.id)}"><i class="bi bi-pencil"></i></button>
+        <button class="btn btn-sm btn-outline-danger" data-del="${escapeHTML(s.id)}"><i class="bi bi-trash"></i></button>
       </td>
     `;
     tr.querySelector("[data-edit]").addEventListener("click", () => openEditSale(s.id));
     tr.querySelector("[data-del]").addEventListener("click", () => deleteSale(s.id));
     tbody.appendChild(tr);
   });
-
   $("pendingCount").textContent = `${salesCache.filter(s => !s.synced).length} pendientes`;
   renderFinance();
 }
@@ -321,99 +347,92 @@ function openEditSale(id) {
   const wrap = $("editSaleItems");
   wrap.innerHTML = "";
   (s.items || []).forEach((it, idx) => {
-    const div = document.createElement("div");
-    div.className = "cart-row";
-    div.innerHTML = `
-      <div><strong>${escapeHTML(it.name)}</strong><small>${money(it.price)} c/u</small></div>
-      <input type="number" min="0" value="${it.qty}" data-idx="${idx}" style="width:70px;">
+    const row = document.createElement("div");
+    row.className = "d-flex justify-content-between align-items-center bg-dark p-2 rounded border border-secondary-subtle";
+    row.innerHTML = `
+      <div class="small"><strong>${escapeHTML(it.name)}</strong><div class="text-secondary">${money(it.price)} c/u</div></div>
+      <input type="number" min="0" value="${it.qty}" data-idx="${idx}" class="form-control form-control-sm" style="width:76px;">
     `;
-    wrap.appendChild(div);
+    wrap.appendChild(row);
   });
-  $("editSaleModal").classList.add("open");
+  editSaleModal.show();
 }
 
-async function saveEditSale() {
+$("saveEditSale").addEventListener("click", async () => {
   const id = $("editSaleId").value;
   const s = salesCache.find(x => x.id === id);
   if (!s) return;
-
   s.payment = $("editSalePayment").value;
-  const inputs = $("editSaleItems").querySelectorAll("input[data-idx]");
-  const newItems = [];
-  inputs.forEach(inp => {
+  const items = [];
+  $("editSaleItems").querySelectorAll("input[data-idx]").forEach(inp => {
     const it = s.items[Number(inp.dataset.idx)];
     const qty = Math.max(0, Number(inp.value) || 0);
-    if (qty > 0) newItems.push({ ...it, qty });
+    if (qty > 0) items.push({ ...it, qty });
   });
-  s.items = newItems;
-  s.total = newItems.reduce((a, it) => a + Number(it.price) * Number(it.qty), 0);
-
+  s.items = items;
+  s.total = items.reduce((a, it) => a + Number(it.price) * Number(it.qty), 0);
   await localSet("sales", salesCache);
   if (authReady) await set(ref(db, `sales/${s.id}`), s);
-  pushSaleToSheet(s).catch(() => {});
-
-  $("editSaleModal").classList.remove("open");
+  await postSheet({ action: "upsertSale", sale: s });
+  editSaleModal.hide();
   renderHistory();
   notify("Venta actualizada.");
-}
+});
 
 async function deleteSale(id) {
   if (!confirm("¿Eliminar esta venta y devolver el stock?")) return;
   const s = salesCache.find(x => x.id === id);
   if (!s) return;
-
-  for (const it of s.items || []) {
+  (s.items || []).forEach(it => {
     const p = products.find(x => x.id === it.id);
     if (p) p.stock = Number(p.stock || 0) + Number(it.qty || 0);
-  }
+  });
   salesCache = salesCache.filter(x => x.id !== id);
   await localSet("products", products);
   await localSet("sales", salesCache);
   if (authReady) await remove(ref(db, `sales/${id}`));
-  deleteSaleFromSheet(id).catch(() => {});
+  await postSheet({ action: "deleteSale", id });
   render();
   notify("Venta eliminada.");
 }
 
-/* =========================================
-   7. CONFIRMAR VENTA Y SINCRONIZAR
-========================================= */
+$("exportCsvBtn").addEventListener("click", () => {
+  const rows = [["ID", "Fecha", "Pago", "Total", "Detalle"]];
+  salesCache.forEach(s => {
+    const det = (s.items || []).map(i => `${i.name} x${i.qty}`).join(" | ");
+    rows.push([s.id, s.date, s.payment, s.total, `"${det.replace(/"/g, '""')}"`]);
+  });
+  const blob = new Blob([rows.map(r => r.join(",")).join("\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `ventas-${new Date().toLocaleDateString("sv-SE")}.csv`;
+  a.click();
+});
+
+/* Venta & Sincronización */
 async function confirmSale() {
   if (confirmingSale || !cart.length) return notify("El carrito está vacío.");
   confirmingSale = true;
   $("sellButton").disabled = true;
-
   try {
     const items = cart.map(c => {
       const p = products.find(x => x.id === c.id);
-      return {
-        id: p.id, name: p.name, qty: c.qty,
-        price: Number(p.price), costNet: Number(p.costNet || p.cost || 0),
-        category: p.category || "Otros"
-      };
+      return { id: p.id, name: p.name, qty: c.qty, price: Number(p.price), costNet: Number(p.costNet || 0), category: p.category || "Otros" };
     });
-
     const sale = {
-      id: createId(),
-      date: new Date().toISOString(),
-      payment: $("payment").value,
-      items,
-      total: items.reduce((a, it) => a + it.price * it.qty, 0),
-      synced: false
+      id: createId(), date: new Date().toISOString(), payment: $("payment").value,
+      items, total: items.reduce((a, i) => a + i.price * i.qty, 0), synced: false
     };
-
-    items.forEach(it => {
-      const p = products.find(x => x.id === it.id);
-      if (p) p.stock = Math.max(0, Number(p.stock || 0) - it.qty);
+    items.forEach(i => {
+      const p = products.find(x => x.id === i.id);
+      if (p) p.stock = Math.max(0, Number(p.stock || 0) - i.qty);
     });
-
     salesCache.push(sale);
     await localSet("sales", salesCache);
     await localSet("products", products);
     cart = [];
     render();
     notify("Venta guardada.");
-
     await syncPendingSales();
   } finally {
     confirmingSale = false;
@@ -426,23 +445,20 @@ async function syncPendingSales() {
   syncing = true;
   try {
     for (const sale of salesCache.filter(s => !s.synced)) {
-      const result = await runTransaction(ref(db), current => {
-        if (!current || !current.products) return current;
-        if (current.sales?.[sale.id]) return current;
-        for (const it of sale.items) {
-          if (current.products[it.id]) {
-            current.products[it.id].stock = Math.max(0, Number(current.products[it.id].stock || 0) - it.qty);
-          }
-        }
-        if (!current.sales) current.sales = {};
-        current.sales[sale.id] = { ...sale, synced: true };
-        return current;
+      const res = await runTransaction(ref(db), cur => {
+        if (!cur || !cur.products) return cur;
+        if (cur.sales?.[sale.id]) return cur;
+        sale.items.forEach(i => {
+          if (cur.products[i.id]) cur.products[i.id].stock = Math.max(0, Number(cur.products[i.id].stock || 0) - i.qty);
+        });
+        if (!cur.sales) cur.sales = {};
+        cur.sales[sale.id] = { ...sale, synced: true };
+        return cur;
       }, { applyLocally: false });
-
-      if (result.committed) {
+      if (res.committed) {
         sale.synced = true;
         await localSet("sales", salesCache);
-        pushSaleToSheet(sale).catch(() => {});
+        await postSheet({ action: "upsertSale", sale });
       }
     }
   } finally {
@@ -451,112 +467,61 @@ async function syncPendingSales() {
   }
 }
 
-/* =========================================
-   8. ESCÁNER CON CÁMARA (CELULAR)
-========================================= */
-async function openScanner() {
-  $("scannerModal").classList.add("open");
+/* Escáner */
+$("scanButton").addEventListener("click", async () => {
+  scannerModal.show();
   $("scannerStatus").textContent = "Iniciando cámara...";
   html5Qr = new Html5Qrcode("reader");
   try {
-    await html5Qr.start(
-      { facingMode: "environment" },
-      { fps: 10, qrbox: { width: 240, height: 120 } },
-      code => {
-        const clean = String(code).trim();
-        $("scannerStatus").textContent = `Leído: ${clean}`;
-        closeScanner();
-        if (addToCart(clean)) {
-          notify(`Agregado: ${clean}`);
-        } else {
-          // Si no existe, abre formulario para crearlo con el código listo
-          document.querySelector('[data-tab="productsTab"]').click();
-          $("pId").value = clean;
-          $("pName").focus();
-          notify(`Código ${clean} no encontrado. Créalo aquí.`);
-        }
+    await html5Qr.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 240, height: 120 } }, code => {
+      const clean = String(code).trim();
+      scannerModal.hide();
+      if (addToCart(clean)) notify(`Agregado: ${clean}`);
+      else {
+        document.querySelector('[data-bs-target="#tab-products"]').click();
+        $("pId").value = clean;
+        notify(`Código ${clean} nuevo. Completa y guarda.`);
       }
-    );
-  } catch (err) {
-    $("scannerStatus").textContent = "No se pudo acceder a la cámara (usa HTTPS).";
+    });
+  } catch (_) {
+    $("scannerStatus").textContent = "No se pudo abrir la cámara (requiere HTTPS).";
   }
-}
+});
+$("scannerModal").addEventListener("hidden.bs.modal", async () => {
+  if (html5Qr) { try { await html5Qr.stop(); } catch (_) {} html5Qr = null; }
+});
 
-async function closeScanner() {
-  $("scannerModal").classList.remove("open");
-  if (html5Qr) {
-    try { await html5Qr.stop(); } catch (_) {}
-    html5Qr = null;
-  }
-}
-
-/* =========================================
-   9. AGREGAR / EDITAR PRODUCTO
-========================================= */
+/* Formulario Producto */
 $("productForm").addEventListener("submit", async e => {
   e.preventDefault();
   const id = $("pId").value.trim() || "MAN-" + Date.now();
   const costNet = Number($("pCostNet").value) || 0;
   const product = {
-    id,
-    name: $("pName").value.trim(),
-    category: $("pCategory").value,
-    stock: Number($("pStock").value) || 0,
-    costNet,
-    costGross: Math.round(costNet * 1.19),
-    price: Number($("pPrice").value) || 0,
-    source: "Manual"
+    id, name: $("pName").value.trim(), category: $("pCategory").value,
+    stock: Number($("pStock").value) || 0, costNet, costGross: Math.round(costNet * 1.19),
+    price: Number($("pPrice").value) || 0, source: "Manual"
   };
-
   const idx = products.findIndex(p => p.id === id);
   if (idx >= 0) products[idx] = { ...products[idx], ...product };
   else products.push(product);
-
   await localSet("products", products);
   if (authReady) await set(ref(db, `products/${id}`), product);
-  try {
-    await pushProductToSheet(product);
-    notify("Producto guardado en POS y Google Sheets.");
-  } catch (_) {
-    notify("Guardado local/Firebase. Revisa URL de Excel.");
-  }
+  await postSheet({ action: "upsertProduct", product });
   e.target.reset();
   render();
+  notify("Producto guardado en POS y Excel.");
 });
 
-/* =========================================
-   10. INICIO Y EVENTOS
-========================================= */
-function render() {
-  renderProducts();
-  renderCart();
-  renderHistory();
-}
-
-document.querySelectorAll(".tab").forEach(btn => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
-    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
-    btn.classList.add("active");
-    $(btn.dataset.tab).classList.add("active");
-    if (btn.dataset.tab === "financeTab") renderFinance();
-  });
-});
-
+/* Eventos base */
+function render() { renderProducts(); renderCart(); renderHistory(); }
+document.querySelector('[data-bs-target="#tab-finance"]').addEventListener("shown.bs.tab", renderFinance);
 $("search").addEventListener("input", renderProducts);
 $("search").addEventListener("keydown", e => {
-  if (e.key === "Enter") {
-    const val = $("search").value.trim();
-    if (addToCart(val)) $("search").value = "";
-  }
+  if (e.key === "Enter" && addToCart($("search").value.trim())) $("search").value = "";
 });
-$("scanButton").addEventListener("click", openScanner);
-$("closeScanner").addEventListener("click", closeScanner);
 $("sellButton").addEventListener("click", confirmSale);
 $("clearButton").addEventListener("click", () => { cart = []; renderCart(); });
 $("syncFromSheetBtn").addEventListener("click", syncProductsFromSheet);
-$("saveEditSale").addEventListener("click", saveEditSale);
-$("cancelEditSale").addEventListener("click", () => $("editSaleModal").classList.remove("open"));
 
 async function startFirebase() {
   try {
@@ -575,13 +540,13 @@ async function startFirebase() {
     onValue(ref(db, "sales"), async snap => {
       if (!snap.exists()) return;
       const remote = Object.values(snap.val()).map(s => ({ ...s, synced: true }));
-      const byId = new Map(remote.map(s => [s.id, s]));
-      salesCache.forEach(s => { if (!s.synced || !byId.has(s.id)) byId.set(s.id, s); });
-      salesCache = Array.from(byId.values());
+      const map = new Map(remote.map(s => [s.id, s]));
+      salesCache.forEach(s => { if (!s.synced || !map.has(s.id)) map.set(s.id, s); });
+      salesCache = Array.from(map.values());
       await localSet("sales", salesCache);
       renderHistory();
     });
-  } catch (err) {
+  } catch (_) {
     $("connectionText").textContent = "Modo local";
     $("connectionDot").style.background = "orange";
   }
@@ -592,7 +557,6 @@ salesCache = (await localGet("sales")) || [];
 render();
 startFirebase();
 if (SHEETS_API_URL.startsWith("http")) syncProductsFromSheet();
-
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
 }
