@@ -1,80 +1,356 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>OROPEL POS (Celular) — Caja</title>
-<script src="https://cdn.tailwindcss.com"></script><script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script><link rel="stylesheet" href="../styles.css" /></head>
-<body class="mode-mobile"><div class="mobile-shell">
-  
-      <header class="sticky top-0 z-40 bg-gradient-to-b from-sky-800 to-sky-950 text-white px-3 py-2 flex items-center justify-between gap-2 border-b-2 border-slate-900">
-        <div class="flex items-center gap-2 min-w-0">
-          <div class="bg-amber-400 text-slate-950 font-black px-2 py-0.5 rounded text-xs">OROPEL</div>
-          <div class="truncate">
-            <div class="text-sm font-bold leading-tight truncate">Caja POS</div>
-            <div id="fb-status" class="text-[10px] text-sky-200 leading-tight truncate">Cargando...</div>
-          </div>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>OROPEL POS · Caja Móvil</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <link rel="stylesheet" href="../styles.css" />
+  <style>
+    :root {
+      --m-bg: #0b1120;
+      --m-surface: #111827;
+      --m-card: #1e293b;
+      --m-border: rgba(148, 163, 184, 0.18);
+      --m-text: #f8fafc;
+      --m-muted: #94a3b8;
+      --m-accent: #38bdf8;
+      --m-ok: #22c55e;
+    }
+    body.m-pos-body {
+      margin: 0;
+      background: var(--m-bg);
+      color: var(--m-text);
+      padding-bottom: 162px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .m-pos-shell {
+      max-width: 560px;
+      margin: 0 auto;
+      min-height: 100dvh;
+    }
+    .m-pos-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      backdrop-filter: blur(12px);
+      background: rgba(11, 17, 32, 0.9);
+      border-bottom: 1px solid var(--m-border);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .m-chip {
+      border: 1px solid var(--m-border);
+      background: var(--m-surface);
+      color: var(--m-text);
+      border-radius: 10px;
+      padding: 6px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .m-fam-pill {
+      border: 1px solid var(--m-border);
+      background: var(--m-surface);
+      color: var(--m-muted);
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .m-fam-pill.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.65);
+      color: #e0f2fe;
+    }
+    .m-prod-card {
+      background: var(--m-surface);
+      border: 1px solid var(--m-border);
+      border-radius: 16px;
+      padding: 12px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 94px;
+      transition: transform 0.08s ease, border-color 0.12s ease;
+    }
+    .m-prod-card:active {
+      transform: scale(0.97);
+      border-color: var(--m-accent);
+    }
+    .m-pay-pill {
+      border: 1px solid var(--m-border);
+      background: var(--m-card);
+      color: var(--m-muted);
+      border-radius: 11px;
+      padding: 8px 6px;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .m-pay-pill.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+    .m-dock {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 62px;
+      width: 100%;
+      max-width: 560px;
+      z-index: 40;
+      background: rgba(15, 23, 42, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--m-border);
+      padding: 8px 12px;
+      display: grid;
+      gap: 7px;
+    }
+    .m-sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(2, 6, 23, 0.72);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .m-sheet-backdrop.open { display: flex; }
+    .m-sheet {
+      width: 100%;
+      max-width: 560px;
+      background: var(--m-surface);
+      border-top-left-radius: 22px;
+      border-top-right-radius: 22px;
+      border: 1px solid var(--m-border);
+      max-height: 78dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .m-nav {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 0;
+      width: 100%;
+      max-width: 560px;
+      height: 62px;
+      z-index: 50;
+      background: #090e1a;
+      border-top: 1px solid var(--m-border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 5px 6px;
+      gap: 4px;
+    }
+    .m-nav-item {
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--m-muted);
+      text-decoration: none;
+    }
+    .m-nav-item.active {
+      color: var(--m-accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+    .m-nav-scan {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      color: #061322 !important;
+      border: 0;
+    }
+  </style>
+</head>
+<body class="m-pos-body">
+  <div class="m-pos-shell">
+    <header class="m-pos-header">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="bg-amber-400 text-slate-950 font-black text-[11px] px-2 py-0.5 rounded">OROPEL</span>
+          <span class="text-sm font-bold truncate">Caja</span>
+          <span id="user-badge" class="text-[11px] text-sky-300 font-semibold truncate">👤</span>
         </div>
-        <div class="flex items-center gap-1 shrink-0">
-          <span id="user-badge" class="px-2 py-0.5 rounded bg-sky-900/80 border border-sky-400/40 text-[10px] font-bold">👤</span>
-          <button onclick="switchViewMode('pc')" class="px-1.5 py-1 rounded bg-slate-700 text-white text-[10px] font-bold" title="Ir a versión PC">🖥️</button>
-          <button onclick="logoutSession()" class="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-bold">Salir</button>
+        <div class="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
+          <span>Hoy <strong id="pos-mini-today" class="text-emerald-400">$0</strong></span>
+          <span>·</span>
+          <span id="fb-status" class="truncate">Conectando...</span>
         </div>
-      </header>
-  <main class="p-2.5 space-y-2.5">
-    <div class="pos-lcd-bar rounded-xl px-3 py-2 flex items-center justify-between">
-      <div><div class="text-[10px] font-bold text-slate-500 uppercase">Total Ticket</div><div id="lcd-total" class="text-2xl font-black text-slate-900">$0</div></div>
-      <div class="text-right text-xs"><div id="lcd-items-count" class="font-bold text-sky-700">0 ítems</div><div>Hoy: <b id="pos-mini-today" class="text-emerald-700">$0</b></div></div>
-    </div>
-    <div class="flex gap-1.5 items-center">
-      <input id="prod-search" oninput="renderPosProducts()" onkeydown="handleSearchKeydown(event)" placeholder="Buscar o código..." class="flex-1 bg-white border-2 border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-sky-600" />
-      <button type="button" onclick="openBarcodeScanner('pos')" class="btn-gloss btn-blue px-3 py-2 text-xs">📷</button>
-    </div>
-    <div id="pos-family-tabs" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
-    <div id="pos-products-grid" class="grid grid-cols-2 gap-2"></div>
-    <div id="mobile-ticket-card" class="bg-white border-2 border-slate-300 rounded-xl overflow-hidden mt-2">
-      <div class="bg-slate-800 text-white text-xs font-bold px-3 py-1.5 flex justify-between"><span>TICKET ACTUAL</span><button onclick="clearCart()" class="text-rose-300 underline">Vaciar</button></div>
-      <div id="cart-items" class="p-2 space-y-1 text-xs font-mono max-h-60 overflow-y-auto divide-y divide-slate-200"></div>
-      <div class="bg-slate-100 px-3 py-2 text-xs font-mono border-t border-slate-300 flex justify-between font-black"><span>TOTAL</span><span id="cart-total">$0</span></div>
-    </div>
-  </main>
-</div>
-<div class="mobile-checkout-bar space-y-1.5">
-  <div class="grid grid-cols-3 gap-1.5">
-    <button type="button" onclick="setPaymentMethod('Efectivo')" id="mob-pay-efectivo" class="py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white border border-sky-700">💵 Efectivo</button>
-    <button type="button" onclick="setPaymentMethod('Débito')" id="mob-pay-debito" class="py-1.5 rounded-lg text-xs font-bold bg-slate-200 text-slate-800 border border-slate-300">💳 Débito</button>
-    <button type="button" onclick="setPaymentMethod('Transferencia')" id="mob-pay-transferencia" class="py-1.5 rounded-lg text-xs font-bold bg-slate-200 text-slate-800 border border-slate-300">📲 Transf.</button>
-  </div>
-  <div class="flex gap-2 items-center">
-    <button type="button" onclick="toggleMobileTicket()" id="mob-ticket-toggle" class="btn-gloss btn-dark px-3 py-3 text-xs whitespace-nowrap">🧾 Ticket (0)</button>
-    <button type="button" onclick="cobrarTicket()" id="mob-cobrar-btn" class="flex-1 btn-gloss btn-green py-3 text-sm uppercase tracking-wide">✅ COBRAR $0</button>
-  </div>
-</div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" onclick="switchViewMode('pc')" class="m-chip">PC</button>
+        <button type="button" onclick="logoutSession()" class="m-chip text-rose-300 border-rose-500/40">Salir</button>
+      </div>
+    </header>
 
-      <nav class="mobile-bottom-nav" aria-label="Navegación principal">
-        <a href="./pos.html" class="mobile-nav-btn active"><span class="text-lg leading-none">🖥️</span><span>Caja</span></a>
-        <a href="./productos.html" class="mobile-nav-btn "><span class="text-lg leading-none">📦</span><span>Productos</span></a>
-        <a href="./historial.html" class="mobile-nav-btn "><span class="text-lg leading-none">📊</span><span>Historial</span></a>
-        <button type="button" onclick="openBarcodeScanner('pos')" class="mobile-nav-btn mobile-nav-scan"><span class="text-lg leading-none">📷</span><span>Escanear</span></button>
-      </nav>
+    <main class="p-3 space-y-3">
+      <div class="flex items-center gap-2">
+        <input
+          id="prod-search"
+          type="search"
+          oninput="renderPosProducts(); syncMobilePosUI();"
+          onkeydown="handleSearchKeydown(event)"
+          placeholder="Buscar producto o código..."
+          class="flex-1 bg-slate-900 text-slate-100 placeholder-slate-500 border border-slate-700/80 rounded-2xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-sky-400"
+        />
+        <button type="button" onclick="openBarcodeScanner()" class="m-chip px-3 py-2.5 text-sm border-sky-500/40 text-sky-300">📷</button>
+      </div>
+
+      <div id="pos-family-tabs" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+
+      <div id="pos-products-grid" class="grid grid-cols-2 gap-2.5"></div>
+    </main>
+  </div>
+
+  <!-- Sheet deslizable del ticket -->
+  <div id="mobile-ticket-sheet" class="m-sheet-backdrop" onclick="if(event.target===this) closeMobileTicketSheet()">
+    <div class="m-sheet">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <div class="text-sm font-bold">Ticket actual</div>
+          <div id="sheet-items-sub" class="text-xs text-slate-400">0 ítems</div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="clearCart(); syncMobilePosUI();" class="m-chip text-rose-300 border-rose-500/40">Vaciar</button>
+          <button type="button" onclick="closeMobileTicketSheet()" class="m-chip">Listo</button>
+        </div>
+      </div>
+
+      <div id="cart-items" class="p-3 text-sm divide-y divide-slate-800 overflow-y-auto flex-1"></div>
+
+      <div class="p-3.5 bg-slate-950/70 border-t border-slate-800 space-y-2 text-xs">
+        <div class="flex justify-between text-slate-400">
+          <span>Neto</span><span id="cart-net">$0</span>
+        </div>
+        <div class="flex justify-between text-slate-400">
+          <span>IVA 19%</span><span id="cart-iva">$0</span>
+        </div>
+        <div class="flex justify-between text-base font-black text-white pt-1 border-t border-slate-800">
+          <span>Total</span><span id="cart-total" class="text-emerald-400">$0</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Barra fija de cobro -->
+  <div class="m-dock">
+    <div class="grid grid-cols-3 gap-1.5">
+      <button type="button" onclick="setPaymentMethod('Efectivo'); syncMobilePosUI();" id="mob-pay-efectivo" class="m-pay-pill active">💵 Efectivo</button>
+      <button type="button" onclick="setPaymentMethod('Débito'); syncMobilePosUI();" id="mob-pay-debito" class="m-pay-pill">💳 Débito</button>
+      <button type="button" onclick="setPaymentMethod('Transferencia'); syncMobilePosUI();" id="mob-pay-transferencia" class="m-pay-pill">📲 Transf.</button>
+    </div>
+    <div class="flex items-center gap-2">
+      <button type="button" onclick="openMobileTicketSheet()" class="m-chip px-3 py-3 text-xs flex items-center gap-1.5">
+        <span>🧾</span>
+        <span id="mob-ticket-badge">0</span>
+      </button>
+      <button type="button" onclick="cobrarTicket()" class="flex-1 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-black py-3 px-4 text-sm flex items-center justify-between shadow-lg shadow-emerald-950/50">
+        <span>COBRAR</span>
+        <span id="lcd-total">$0</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Navegación inferior -->
+  <nav class="m-nav">
+    <a href="./pos.html" class="m-nav-item active"><span>🖥️</span><span>Caja</span></a>
+    <a href="./productos.html" class="m-nav-item"><span>📦</span><span>Productos</span></a>
+    <a href="./historial.html" class="m-nav-item"><span>📊</span><span>Historial</span></a>
+    <button type="button" onclick="openBarcodeScanner()" class="m-nav-item m-nav-scan"><span>📷</span><span>Escanear</span></button>
+  </nav>
+
+  <!-- Modal escáner -->
   <div id="barcode-modal" class="hidden fixed inset-0 z-[99999] bg-black/80 flex items-center justify-center p-3">
-    <div class="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl border-2 border-slate-800">
-      <div class="bg-slate-900 text-white px-4 py-2.5 flex items-center justify-between">
-        <span class="font-bold text-sm" id="barcode-modal-title">📷 Escanear Código de Barra</span>
-        <button type="button" onclick="closeBarcodeScanner()" class="text-rose-400 hover:text-rose-200 font-bold text-lg leading-none">✕</button>
+    <div class="bg-slate-900 text-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl border border-slate-700">
+      <div class="px-4 py-2.5 flex items-center justify-between border-b border-slate-800">
+        <span class="font-bold text-sm">📷 Escanear código</span>
+        <button type="button" onclick="closeBarcodeScanner()" class="text-rose-400 font-bold text-lg">✕</button>
       </div>
       <div class="p-3 space-y-2">
-        <div class="flex items-center gap-1.5">
-          <select id="barcode-camera-select" onchange="switchBarcodeCamera(this.value)" class="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-semibold">
-            <option value="">Cámara trasera automática</option>
-          </select>
-          <button type="button" onclick="toggleBarcodeMirror()" id="btn-cam-mirror" class="px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold border border-slate-300">⇄ Espejo</button>
-          <button type="button" onclick="rotateBarcodeVideo()" id="btn-cam-rotate" class="px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold border border-slate-300">↻ 0°</button>
-        </div>
-        <div id="barcode-reader" class="w-full rounded-lg overflow-hidden bg-slate-100 min-h-[220px]"></div>
-        <p id="barcode-status" class="text-[11px] text-center text-slate-600">Apunta al código de barra...</p>
-        <button type="button" onclick="closeBarcodeScanner()" class="w-full btn-gloss btn-red py-2 text-xs">Cancelar</button>
+        <div id="barcode-reader" class="w-full rounded-xl overflow-hidden bg-slate-950 min-h-[220px]"></div>
+        <button type="button" onclick="closeBarcodeScanner()" class="w-full m-chip py-2.5 text-center text-rose-300 border-rose-500/40">Cancelar</button>
       </div>
     </div>
   </div>
+
   <div id="ticket-print-area" class="hidden"></div>
 
-<script>window.PAGE_ID = 'pos';</script><script src="../app.js"></script><script>initAppPage();</script></body></html>
+  <script>window.PAGE_ID = 'pos';</script>
+  <script src="../firebase-init.js"></script>
+  <script src="../app.js"></script>
+  <script>
+    function openMobileTicketSheet() {
+      document.getElementById('mobile-ticket-sheet')?.classList.add('open');
+    }
+    function closeMobileTicketSheet() {
+      document.getElementById('mobile-ticket-sheet')?.classList.remove('open');
+    }
+    function syncMobilePosUI() {
+      const count = (typeof cart !== 'undefined' && Array.isArray(cart))
+        ? cart.reduce((s, c) => s + (Number(c.qty) || 0), 0)
+        : 0;
+      const badge = document.getElementById('mob-ticket-badge');
+      const sub = document.getElementById('sheet-items-sub');
+      if (badge) badge.textContent = String(count);
+      if (sub) sub.textContent = `${count} ${count === 1 ? 'ítem' : 'ítems'}`;
+
+      // Estilizar píldoras de familia para la vista móvil limpia
+      document.querySelectorAll('#pos-family-tabs button').forEach((btn) => {
+        const isActive = btn.className.includes('ring-2') || btn.className.includes('btn-orange');
+        btn.className = 'm-fam-pill' + (isActive ? ' active' : '');
+      });
+    }
+
+    // Reemplazo visual limpio de tarjetas de producto sin tocar la lógica de app.js
+    const _origRenderPosProducts = window.renderPosProducts;
+    window.renderPosProducts = function () {
+      if (typeof _origRenderPosProducts === 'function') _origRenderPosProducts();
+      const grid = document.getElementById('pos-products-grid');
+      const q = (document.getElementById('prod-search')?.value || '').toLowerCase();
+      if (!grid || !window.state) return;
+      const list = (state.products || []).filter(
+        (p) => (selectedFamily === 'ALL' || p.familyId === selectedFamily) &&
+          (String(p.name || '').toLowerCase().includes(q) || String(p.barcode || '').toLowerCase().includes(q))
+      );
+      grid.innerHTML = list.map((p) => `
+        <button type="button" onclick="addToCart('${p.id}'); syncMobilePosUI();" class="m-prod-card">
+          <div class="flex items-start justify-between gap-1.5">
+            <span class="text-sm font-bold text-slate-100 leading-snug line-clamp-2">${p.name}</span>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 shrink-0">${p.stock ?? 0}</span>
+          </div>
+          <div class="flex items-end justify-between mt-3">
+            <span class="text-base font-black text-emerald-400 font-mono">${clp(p.price)}</span>
+            <span class="text-[11px] font-bold text-sky-400">+ Agregar</span>
+          </div>
+        </button>
+      `).join('') || '<p class="col-span-full text-center text-slate-500 text-sm py-10">Sin productos.</p>';
+      syncMobilePosUI();
+    };
+
+    const _origRenderCart = window.renderCart;
+    window.renderCart = function () {
+      if (typeof _origRenderCart === 'function') _origRenderCart();
+      syncMobilePosUI();
+    };
+
+    initAppPage();
+    setTimeout(syncMobilePosUI, 120);
+  </script>
+</body>
+</html>
