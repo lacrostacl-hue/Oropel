@@ -129,3 +129,65 @@ th { color: var(--muted); font-size: 12px; }
   #search { width: 100%; }
   .products { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.tabs {
+  display: flex;
+  gap: 8px;
+  padding: 10px 5%;
+  background: #0f172a;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+.tab {
+  background: var(--panel2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 14px;
+  white-space: nowrap;
+  font-weight: bold;
+}
+.tab.active {
+  background: var(--accent);
+  color: #082012;
+  border-color: var(--accent);
+}
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+.search-bar { display: flex; gap: 8px; width: min(440px, 100%); }
+.search-bar input { flex: 1; }
+.btn-accent, .btn-secondary, .btn-danger {
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-weight: bold;
+}
+.btn-accent { background: var(--accent); color: #082012; }
+.btn-secondary { background: var(--panel2); color: var(--text); border: 1px solid var(--border); }
+.btn-danger { background: #7f1d1d; color: #fee2e2; padding: 6px 10px; font-size: 12px; }
+.btn-sm { padding: 6px 10px; font-size: 12px; }
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+.finance-grid { grid-template-columns: repeat(3, 1fr); }
+.charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.modal {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+  display: none; align-items: center; justify-content: center; z-index: 20; padding: 16px;
+}
+.modal.open { display: flex; }
+.modal-card {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 14px; padding: 18px; width: min(480px, 100%); max-height: 90vh; overflow-y: auto;
+}
+.modal-actions { display: flex; gap: 10px; margin-top: 14px; }
+#reader { width: 100%; border-radius: 10px; overflow: hidden; margin-top: 10px; }
+@media (max-width: 600px) {
+  .finance-grid { grid-template-columns: repeat(2, 1fr); }
+}
