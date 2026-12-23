@@ -9,6 +9,7 @@ import {
 import {
   getDatabase,
   ref,
+  get,
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
@@ -219,7 +220,7 @@ function notify(message) {
 
   toastTimer = setTimeout(() => {
     toast.style.display = "none";
-  }, 2800);
+  }, 4000);
 }
 
 /* =========================================
@@ -468,6 +469,16 @@ async function confirmSale() {
     return notify("El carrito está vacío.");
   }
 
+  const pending = (await localGet("sales")) || [];
+
+  // No permitir nuevas ventas mientras haya
+  // ventas anteriores pendientes de sincronización.
+  if (pending.some(sale => !sale.synced)) {
+    return notify(
+      "Hay una venta pendiente. Primero debemos sincronizarla."
+    );
+  }
+
   if (cart.some(item => {
     const product = products.find(p => p.id === item.id);
 
@@ -504,11 +515,9 @@ async function confirmSale() {
   try {
     const sales = (await localGet("sales")) || [];
 
-    // Guardar primero la venta en el dispositivo.
     sales.push(sale);
     await localSet("sales", sales);
 
-    // Descontar existencias locales.
     for (const item of items) {
       const product = products.find(p => p.id === item.id);
       product.stock -= item.qty;
@@ -520,10 +529,9 @@ async function confirmSale() {
 
     render();
 
-    notify("Venta guardada correctamente.");
+    notify("Venta guardada. Sincronizando...");
 
-    // Intentar sincronizar si existe conexión.
-    syncPendingSales();
+    await syncPendingSales();
 
   } catch (error) {
     console.error("Error guardando venta:", error);
@@ -552,7 +560,8 @@ async function initializeProducts() {
       });
 
       return initial;
-    }
+    },
+    { applyLocally: false }
   );
 
   if (!result.committed) {
@@ -563,15 +572,6 @@ async function initializeProducts() {
 /* =========================================
    16. SINCRONIZAR VENTAS
 ========================================= */
-
-/*
-  Se utiliza una transacción sobre la raíz de la
-  base de datos para registrar la venta y descontar
-  el stock en una sola operación atómica.
-
-  Así evitamos duplicar descuentos si una venta
-  vuelve a intentarse después de una interrupción.
-*/
 
 async function syncPendingSales() {
   if (
@@ -587,47 +587,119 @@ async function syncPendingSales() {
 
   try {
     const sales = (await localGet("sales")) || [];
+    const pendingSales = sales.filter(s => !s.synced);
 
-    for (const sale of sales.filter(s => !s.synced)) {
+    for (const sale of pendingSales) {
       const rootRef = ref(db);
 
+      // Leer la base antes de intentar la transacción.
+      const snapshot = await get(rootRef);
+
+      if (!snapshot.exists()) {
+        notify("Firebase no contiene información.");
+        console.error("Base de datos vacía.");
+        break;
+      }
+
+      const currentData = snapshot.val();
+
+      if (!currentData.products) {
+        notify("No existe la rama products en Firebase.");
+        console.error("No existe currentData.products");
+        break;
+      }
+
+      let problem = "";
+
+      // Validar los productos y cantidades.
+      for (const item of sale.items) {
+        const product = currentData.products[item.id];
+
+        if (!product) {
+          problem = `Producto no encontrado: ${item.id}`;
+          break;
+        }
+
+        const quantity = Number(item.qty);
+
+        if (!Number.isFinite(quantity) || quantity <= 0) {
+          problem = `Cantidad inválida para ${item.id}`;
+          break;
+        }
+
+        if (
+          !Number.isFinite(Number(product.stock)) ||
+          Number(product.stock) < quantity
+        ) {
+          problem =
+            `Stock insuficiente para ${product.name}. ` +
+            `Disponible: ${product.stock}, solicitado: ${quantity}.`;
+          break;
+        }
+      }
+
+      if (problem) {
+        console.error("Venta pendiente:", sale.id, problem);
+        notify(problem);
+        break;
+      }
+
+      // Transacción atómica sobre la raíz.
       const result = await runTransaction(
         rootRef,
         current => {
-          if (!current) current = {};
-
-          if (!current.sales) current.sales = {};
-
-          // Si la venta ya existe, no descontar nuevamente.
-          if (current.sales[sale.id]) {
-            return current;
-          }
-
-          if (!current.products) {
+          if (!current || !current.products) {
+            problem = "No existe la estructura de productos.";
             return;
           }
 
-          // Comprobar stock de todos los productos.
+          // Evitar descontar dos veces la misma venta.
+          if (current.sales?.[sale.id]) {
+            return current;
+          }
+
+          // Validar nuevamente dentro de la transacción.
           for (const item of sale.items) {
             const product = current.products[item.id];
 
-            if (!product) return;
+            if (!product) {
+              problem = `Producto no encontrado: ${item.id}`;
+              return;
+            }
+
+            const quantity = Number(item.qty);
 
             if (
-              Number(product.stock || 0) < item.qty
+              !Number.isFinite(quantity) ||
+              quantity <= 0
             ) {
+              problem = `Cantidad inválida: ${item.id}`;
+              return;
+            }
+
+            if (
+              Number(product.stock || 0) < quantity
+            ) {
+              problem = `Stock insuficiente: ${product.name}`;
               return;
             }
           }
 
           // Descontar stock.
           for (const item of sale.items) {
-            current.products[item.id].stock =
-              Number(current.products[item.id].stock || 0) -
-              item.qty;
+            const product = current.products[item.id];
+
+            product.stock =
+              Number(product.stock || 0) -
+              Number(item.qty);
           }
 
-          // Registrar venta.
+          // Crear la rama de ventas si no existe.
+          if (!current.sales) {
+            current.sales = {};
+          }
+
+          // Registrar la venta.
           current.sales[sale.id] = {
             id: sale.id,
             date: sale.date,
@@ -639,23 +711,35 @@ async function syncPendingSales() {
 
           return current;
         },
-        undefined,
-        false
+        { applyLocally: false }
       );
 
       if (!result.committed) {
-        console.warn("Venta no sincronizada:", sale.id);
-        notify("No se pudo sincronizar una venta. Revisa el stock.");
+        console.error(
+          "Transacción no confirmada:",
+          sale.id,
+          problem || "Firebase rechazó la transacción."
+        );
+
+        notify(
+          problem || "Firebase no confirmó la venta. Revisa la consola."
+        );
+
         break;
       }
 
+      // Marcar como sincronizada solamente después
+      // de que Firebase confirme la transacción.
       sale.synced = true;
 
       await localSet("sales", sales);
+
+      console.log("Venta sincronizada correctamente:", sale.id);
     }
 
   } catch (error) {
     console.error("Error sincronizando ventas:", error);
+    notify("Error de sincronización: " + error.message);
 
   } finally {
     syncing = false;
@@ -673,7 +757,10 @@ async function startFirebase() {
 
     authReady = true;
 
-    console.log("Firebase autenticado:", credential.user.uid);
+    console.log(
+      "Firebase autenticado:",
+      credential.user.uid
+    );
 
     await initializeProducts();
 
