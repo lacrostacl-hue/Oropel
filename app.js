@@ -193,7 +193,7 @@ function changeQty(id, delta) {
   renderCart();
 }
 
-/* Finanzas & Gráficos */
+/* Finanzas, Gráficos & Top Productos */
 function computeMetrics() {
   const today = new Date().toLocaleDateString("sv-SE");
   const todaySales = salesCache.filter(s => String(s.date || "").slice(0, 10) === today);
@@ -216,8 +216,10 @@ function computeMetrics() {
     }
 
     (s.items || []).forEach(it => {
-      costNet += Number(it.costNet || it.cost || 0) * Number(it.qty || 0);
-      const cat = it.category || "Otros";
+      const prod = products.find(p => String(p.id) === String(it.id));
+      const itemCostNet = Number(it.costNet ?? it.cost ?? prod?.costNet ?? prod?.cost ?? 0);
+      costNet += itemCostNet * Number(it.qty || 0);
+      const cat = it.category || prod?.category || "Otros";
       byCat[cat] = (byCat[cat] || 0) + Number(it.price || 0) * Number(it.qty || 0);
     });
   });
@@ -229,6 +231,60 @@ function computeMetrics() {
   const base = Math.max(0, profit);
 
   return { todaySales, todayTotal, salesGross, costNet, ivaSale, ivaBuy, f29, profit, base, byCat, byPay, byDay, byHour };
+}
+
+function renderTopProducts() {
+  const tbody = $("topProductsBody");
+  if (!tbody) return;
+
+  const stats = new Map();
+
+  salesCache.forEach(sale => {
+    (sale.items || []).forEach(it => {
+      const id = String(it.id || it.name);
+      const prod = products.find(p => String(p.id) === id);
+      const qty = Number(it.qty || 0);
+      const price = Number(it.price || 0);
+      const costNet = Number(it.costNet ?? it.cost ?? prod?.costNet ?? prod?.cost ?? 0);
+      const revenue = price * qty;
+      const netRevenue = revenue - Math.round(revenue * 19 / 119);
+      const profit = netRevenue - (costNet * qty);
+
+      const prev = stats.get(id) || { id, name: it.name || prod?.name || id, qty: 0, revenue: 0, profit: 0 };
+      prev.qty += qty;
+      prev.revenue += revenue;
+      prev.profit += profit;
+      stats.set(id, prev);
+    });
+  });
+
+  const orderBy = $("topOrderBy")?.value || "profit";
+  const rows = Array.from(stats.values())
+    .sort((a, b) => (b[orderBy] - a[orderBy]) || (b.qty - a.qty))
+    .slice(0, 10);
+
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="text-center text-secondary py-3">Aún no hay ventas registradas.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rows.map((r, i) => {
+    const prod = products.find(p => String(p.id) === r.id);
+    const stock = Number(prod?.stock ?? 0);
+    const stockBadge = stock <= 0 ? "text-bg-danger" : stock <= 2 ? "text-bg-warning text-dark" : "text-bg-success";
+    const profitClass = r.profit >= 0 ? "text-accent" : "text-danger";
+
+    return `
+      <tr>
+        <td class="text-secondary">${i + 1}</td>
+        <td class="fw-semibold">${escapeHTML(r.name)}</td>
+        <td class="text-end">${r.qty}</td>
+        <td class="text-end">${money(r.revenue)}</td>
+        <td class="text-end fw-bold ${profitClass}">${money(r.profit)}</td>
+        <td class="text-end"><span class="badge ${stockBadge}">${stock} u.</span></td>
+      </tr>
+    `;
+  }).join("");
 }
 
 function renderFinance() {
@@ -247,6 +303,8 @@ function renderFinance() {
   $("dist60").textContent = money(m.base * 0.60);
   $("dist20a").textContent = money(m.base * 0.20);
   $("dist20b").textContent = money(m.base * 0.20);
+
+  renderTopProducts();
 
   if (typeof Chart === "undefined") return;
   chartCat?.destroy();
@@ -311,7 +369,7 @@ function renderFinance() {
     data: {
       labels: (activeHours.length ? activeHours : [{ h: 9, v: 0 }, { h: 14, v: 0 }, { h: 20, v: 0 }]).map(x => `${String(x.h).padStart(2, "0")}h`),
       datasets: [{
-        data: (activeHours.length ? activeHours : [0, 0, 0]).map(x => x.v ?? x),
+        data: (activeHours.length ? activeHours : [{ v: 0 }, { v: 0 }, { v: 0 }]).map(x => x.v),
         backgroundColor: "#fbbf24",
         borderRadius: 5
       }]
@@ -704,6 +762,7 @@ $("productForm").addEventListener("submit", async e => {
 function render() { renderProducts(); renderCart(); renderHistory(); }
 document.querySelector('[data-bs-target="#tab-finance"]').addEventListener("shown.bs.tab", renderFinance);
 document.querySelector('[data-bs-target="#tab-cash"]').addEventListener("shown.bs.tab", renderCashBox);
+$("topOrderBy")?.addEventListener("change", renderTopProducts);
 $("search").addEventListener("input", renderProducts);
 $("search").addEventListener("keydown", e => {
   if (e.key === "Enter" && addToCart($("search").value.trim())) $("search").value = "";
