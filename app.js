@@ -2,7 +2,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebas
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import { getDatabase, ref, onValue, runTransaction, set, remove } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
 
-const SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbz8oN5foAd_h_RR6DrSSHbJfZXFn911myzIUXGkStLiJVEOHVkEvLAlQdeuNLGvcyDR/exec";
+const SHEETS_API_URL = "PEGA_AQUI_TU_URL_DEL_APPS_SCRIPT";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDIiFreyO7w72cMWK7wZpzZLED4oTYp-Sg",
@@ -23,6 +23,7 @@ const STORE_NAME = "data";
 
 let products = [];
 let salesCache = [];
+let cashSessions = [];
 let cart = [];
 let cloudReady = false;
 let authReady = false;
@@ -102,7 +103,7 @@ const postSheet = payload => SHEETS_API_URL.startsWith("http")
   ? fetch(SHEETS_API_URL, { method: "POST", body: JSON.stringify(payload) }).catch(() => {})
   : Promise.resolve();
 
-/* Render Catálogo & Carrito */
+/* Catálogo & Carrito */
 function renderProducts() {
   const q = ($("search").value || "").trim().toLowerCase();
   const wrap = $("products");
@@ -190,7 +191,7 @@ function changeQty(id, delta) {
   renderCart();
 }
 
-/* Finanzas & Gráficos interactivos */
+/* Finanzas & Gráficos */
 function computeMetrics() {
   const today = new Date().toLocaleDateString("sv-SE");
   const todaySales = salesCache.filter(s => String(s.date || "").slice(0, 10) === today);
@@ -337,6 +338,7 @@ function renderHistory() {
   });
   $("pendingCount").textContent = `${salesCache.filter(s => !s.synced).length} pendientes`;
   renderFinance();
+  renderCashBox();
 }
 
 function openEditSale(id) {
@@ -467,6 +469,139 @@ async function syncPendingSales() {
   }
 }
 
+/* Apertura y Cierre de Caja (No imprimible) */
+const getActiveCashSession = () => cashSessions.find(s => s.status === "open") || null;
+
+function getSessionSalesTotals(session) {
+  const openedAt = session.openedAt;
+  const closedAt = session.closedAt || new Date().toISOString();
+  let cash = 0, other = 0, count = 0;
+
+  salesCache.forEach(s => {
+    const d = String(s.date || "");
+    if (d >= openedAt && d <= closedAt) {
+      const t = Number(s.total || 0);
+      count++;
+      if (String(s.payment).toLowerCase() === "efectivo") cash += t;
+      else other += t;
+    }
+  });
+  return { cash, other, expected: Number(session.openingAmount || 0) + cash, count };
+}
+
+function renderCashDiff() {
+  const active = getActiveCashSession();
+  if (!active) return;
+  const { expected } = getSessionSalesTotals(active);
+  const box = $("cashDiffBox");
+  const out = $("cashDiff");
+
+  if ($("closeCounted").value === "") {
+    box.className = "alert alert-secondary py-2 px-3 small d-flex justify-content-between mb-3";
+    out.textContent = "$0";
+    return;
+  }
+  const diff = Number($("closeCounted").value) - expected;
+  out.textContent = (diff > 0 ? "+" : "") + money(diff);
+  box.className = `alert ${diff === 0 ? "alert-success" : diff < 0 ? "alert-danger" : "alert-info"} py-2 px-3 small d-flex justify-content-between mb-3`;
+}
+
+function renderCashBox() {
+  const active = getActiveCashSession();
+  const badge = $("cashStatusBadge");
+
+  if (active) {
+    const { cash, other, expected } = getSessionSalesTotals(active);
+    badge.className = "badge text-bg-success";
+    badge.textContent = "Abierta";
+    $("openCashBox").style.display = "none";
+    $("closeCashBox").style.display = "block";
+    $("cashOpenedAt").textContent = new Date(active.openedAt).toLocaleString("es-CL");
+    $("cashOpeningVal").textContent = money(active.openingAmount);
+    $("cashSalesCash").textContent = money(cash);
+    $("cashSalesOther").textContent = money(other);
+    $("cashExpected").textContent = money(expected);
+    renderCashDiff();
+  } else {
+    badge.className = "badge text-bg-secondary";
+    badge.textContent = "Cerrada";
+    $("openCashBox").style.display = "block";
+    $("closeCashBox").style.display = "none";
+  }
+
+  const tbody = $("cashHistoryBody");
+  tbody.innerHTML = "";
+  const closed = cashSessions
+    .filter(s => s.status === "closed")
+    .sort((a, b) => String(b.closedAt).localeCompare(String(a.closedAt)));
+
+  if (!closed.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="text-center text-secondary py-3">Sin cierres registrados.</td></tr>`;
+    return;
+  }
+
+  closed.forEach(s => {
+    const diff = Number(s.difference || 0);
+    const diffClass = diff === 0 ? "text-success" : diff < 0 ? "text-danger" : "text-info";
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${new Date(s.openedAt).toLocaleString("es-CL")}</td>
+      <td>${new Date(s.closedAt).toLocaleString("es-CL")}</td>
+      <td>${money(s.openingAmount)}</td>
+      <td>${money(s.expectedCash)}</td>
+      <td>${money(s.countedCash)}</td>
+      <td class="fw-bold ${diffClass}">${(diff > 0 ? "+" : "") + money(diff)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+$("openCashBtn").addEventListener("click", async () => {
+  if (getActiveCashSession()) return notify("Ya hay una caja abierta.");
+  const openingAmount = Math.max(0, Number($("openAmount").value) || 0);
+  const session = {
+    id: createId(), status: "open", openedAt: new Date().toISOString(),
+    openingAmount, openNote: $("openNote").value.trim()
+  };
+  cashSessions.push(session);
+  await localSet("cashSessions", cashSessions);
+  if (authReady) await set(ref(db, `cashSessions/${session.id}`), session);
+  $("openAmount").value = "";
+  $("openNote").value = "";
+  renderCashBox();
+  notify(`Caja abierta con ${money(openingAmount)}.`);
+});
+
+$("closeCounted").addEventListener("input", renderCashDiff);
+
+$("closeCashBtn").addEventListener("click", async () => {
+  const active = getActiveCashSession();
+  if (!active) return;
+  if ($("closeCounted").value === "") return notify("Ingresa el efectivo contado.");
+
+  const { cash, other, expected, count } = getSessionSalesTotals(active);
+  const countedCash = Math.max(0, Number($("closeCounted").value) || 0);
+
+  Object.assign(active, {
+    status: "closed",
+    closedAt: new Date().toISOString(),
+    cashSales: cash,
+    otherSales: other,
+    salesCount: count,
+    expectedCash: expected,
+    countedCash,
+    difference: countedCash - expected,
+    closeNote: $("closeNote").value.trim()
+  });
+
+  await localSet("cashSessions", cashSessions);
+  if (authReady) await set(ref(db, `cashSessions/${active.id}`), active);
+  $("closeCounted").value = "";
+  $("closeNote").value = "";
+  renderCashBox();
+  notify("Caja cerrada correctamente.");
+});
+
 /* Escáner */
 $("scanButton").addEventListener("click", async () => {
   scannerModal.show();
@@ -512,9 +647,10 @@ $("productForm").addEventListener("submit", async e => {
   notify("Producto guardado en POS y Excel.");
 });
 
-/* Eventos base */
+/* Eventos & Firebase */
 function render() { renderProducts(); renderCart(); renderHistory(); }
 document.querySelector('[data-bs-target="#tab-finance"]').addEventListener("shown.bs.tab", renderFinance);
+document.querySelector('[data-bs-target="#tab-cash"]').addEventListener("shown.bs.tab", renderCashBox);
 $("search").addEventListener("input", renderProducts);
 $("search").addEventListener("keydown", e => {
   if (e.key === "Enter" && addToCart($("search").value.trim())) $("search").value = "";
@@ -527,6 +663,7 @@ async function startFirebase() {
   try {
     await signInAnonymously(auth);
     authReady = true;
+
     onValue(ref(db, "products"), async snap => {
       if (!snap.exists()) return;
       products = Object.entries(snap.val()).map(([id, p]) => ({ ...p, id }));
@@ -537,6 +674,7 @@ async function startFirebase() {
       render();
       syncPendingSales();
     });
+
     onValue(ref(db, "sales"), async snap => {
       if (!snap.exists()) return;
       const remote = Object.values(snap.val()).map(s => ({ ...s, synced: true }));
@@ -546,6 +684,13 @@ async function startFirebase() {
       await localSet("sales", salesCache);
       renderHistory();
     });
+
+    onValue(ref(db, "cashSessions"), async snap => {
+      if (!snap.exists()) return;
+      cashSessions = Object.values(snap.val());
+      await localSet("cashSessions", cashSessions);
+      renderCashBox();
+    });
   } catch (_) {
     $("connectionText").textContent = "Modo local";
     $("connectionDot").style.background = "orange";
@@ -554,6 +699,7 @@ async function startFirebase() {
 
 products = (await localGet("products")) || [];
 salesCache = (await localGet("sales")) || [];
+cashSessions = (await localGet("cashSessions")) || [];
 render();
 startFirebase();
 if (SHEETS_API_URL.startsWith("http")) syncProductsFromSheet();
