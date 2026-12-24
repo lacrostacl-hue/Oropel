@@ -80,6 +80,16 @@ body {
 .kpi-value { font-size: clamp(1.2rem, 2.2vw, 1.85rem); font-weight: 800; line-height: 1.1; }
 .kpi-hint { font-size: 11px; color: #7e93af; margin-top: 8px; }
 
+.chart-box {
+  position: relative;
+  height: 190px;
+  width: 100%;
+}
+.chart-box-sm {
+  max-width: 260px;
+  margin: 0 auto;
+}
+
 .products-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
