@@ -1,5 +1,4 @@
-
-const CACHE_NAME = "caja-pos-v1";
+const CACHE_NAME = "caja-pos-v4";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -29,7 +28,6 @@ self.addEventListener("fetch", event => {
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
-
     try {
       const response = await fetch(event.request);
       if (response && (response.ok || response.type === "opaque")) {
@@ -39,10 +37,7 @@ self.addEventListener("fetch", event => {
     } catch (error) {
       const cached = await cache.match(event.request);
       if (cached) return cached;
-
-      if (event.request.mode === "navigate") {
-        return cache.match("./index.html");
-      }
+      if (event.request.mode === "navigate") return cache.match("./index.html");
       throw error;
     }
   })());
