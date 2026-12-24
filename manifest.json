@@ -1,10 +1,9 @@
-
 {
   "name": "Caja POS",
   "short_name": "Caja POS",
-  "description": "Sistema de ventas e inventario",
+  "description": "Sistema de ventas, inventario y contabilidad",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0b1120",
-  "theme_color": "#101827"
+  "background_color": "#070d19",
+  "theme_color": "#0b1120"
 }
