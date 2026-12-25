@@ -20,13 +20,13 @@ const db = getDatabase(app);
 
 const DB_NAME = "caja-pos-local";
 const STORE_NAME = "data";
-const FAMILIES = ["Todas", "Alimentos", "Bebidas", "Aseo", "Golosinas", "Otros"];
+const FAMILIES = ["Alimentos", "Bebidas", "Aseo", "Golosinas", "Otros"];
 
 let products = [];
 let salesCache = [];
 let cashSessions = [];
 let cart = [];
-let selectedFamily = "Todas";
+let selectedFamily = null;
 let cloudReady = false;
 let authReady = false;
 let syncing = false;
@@ -120,7 +120,7 @@ const postSheet = payload => SHEETS_API_URL.startsWith("http")
   ? fetch(SHEETS_API_URL, { method: "POST", body: JSON.stringify(payload) }).catch(() => {})
   : Promise.resolve();
 
-/* Familias, Catálogo & Boleta */
+/* Familias desplegables, Catálogo & Boleta */
 function renderFamilyTabs() {
   const bar = $("familyTabs");
   if (!bar) return;
@@ -128,16 +128,24 @@ function renderFamilyTabs() {
   const allFamilies = [...FAMILIES, ...new Set(extraFamilies)];
 
   bar.innerHTML = allFamilies.map(fam => {
-    const count = fam === "Todas"
-      ? products.length
-      : products.filter(p => (p.category || "Otros") === fam).length;
-    const active = selectedFamily === fam ? "btn-accent fw-bold" : "btn-outline-secondary";
-    return `<button type="button" class="btn btn-sm family-pill ${active}" data-fam="${escapeHTML(fam)}">${escapeHTML(fam)} <span class="opacity-75">(${count})</span></button>`;
+    const count = products.filter(p => (p.category || "Otros") === fam).length;
+    const isActive = selectedFamily === fam;
+    return `
+      <button type="button" class="family-card-btn ${isActive ? "active" : ""}" data-fam="${escapeHTML(fam)}">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <i class="bi ${isActive ? "bi-folder2-open text-accent" : "bi-folder text-info"} fs-4"></i>
+          <span class="badge text-bg-dark border border-secondary-subtle">${count}</span>
+        </div>
+        <div class="fw-bold">${escapeHTML(fam)}</div>
+        <small class="text-secondary">${isActive ? "Desplegado" : "Tocar para ver"}</small>
+      </button>
+    `;
   }).join("");
 
   bar.querySelectorAll("[data-fam]").forEach(btn => {
     btn.addEventListener("click", () => {
-      selectedFamily = btn.dataset.fam;
+      const fam = btn.dataset.fam;
+      selectedFamily = selectedFamily === fam ? null : fam;
       renderProducts();
     });
   });
@@ -146,35 +154,52 @@ function renderFamilyTabs() {
 function renderProducts() {
   renderFamilyTabs();
   const q = ($("search").value || "").trim().toLowerCase();
+  const drawer = $("familyDrawer");
   const wrap = $("products");
-  wrap.innerHTML = "";
-
-  products
-    .filter(p => {
-      const fam = p.category || "Otros";
-      const matchFam = selectedFamily === "Todas" || fam === selectedFamily;
-      const matchQ = !q || p.name.toLowerCase().includes(q) || String(p.id).toLowerCase().includes(q) || fam.toLowerCase().includes(q);
-      return matchFam && matchQ;
-    })
-    .forEach(p => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "product-tile";
-      btn.disabled = Number(p.stock || 0) <= 0;
-      btn.innerHTML = `
-        <div class="d-flex justify-content-between gap-1 mb-1">
-          <span class="badge text-bg-dark border border-secondary-subtle">${escapeHTML(p.category || "Otros")}</span>
-          <small class="text-secondary">${Number(p.stock || 0)} u.</small>
-        </div>
-        <div class="fw-semibold small text-truncate" title="${escapeHTML(p.name)}">${escapeHTML(p.name)}</div>
-        <div class="price mt-2">${money(p.price)}</div>
-        <small class="text-secondary d-block text-truncate">${escapeHTML(p.id)}</small>
-      `;
-      btn.addEventListener("click", () => addToCart(p.id));
-      wrap.appendChild(btn);
-    });
-
   $("productCount").textContent = products.length;
+
+  const shouldShowDrawer = Boolean(q) || Boolean(selectedFamily);
+  if (drawer) drawer.style.display = shouldShowDrawer ? "block" : "none";
+  if (!shouldShowDrawer) {
+    wrap.innerHTML = "";
+    return;
+  }
+
+  const filtered = products.filter(p => {
+    const fam = p.category || "Otros";
+    const matchFam = q ? true : fam === selectedFamily;
+    const matchQ = !q || p.name.toLowerCase().includes(q) || String(p.id).toLowerCase().includes(q) || fam.toLowerCase().includes(q);
+    return matchFam && matchQ;
+  });
+
+  if ($("activeFamilyTitle")) {
+    $("activeFamilyTitle").textContent = q ? `Resultados para "${$("search").value.trim()}"` : selectedFamily;
+  }
+  if ($("activeFamilyCount")) {
+    $("activeFamilyCount").textContent = `${filtered.length} productos`;
+  }
+
+  wrap.innerHTML = filtered.length
+    ? ""
+    : `<p class="text-secondary small mb-0">No hay productos en esta selección.</p>`;
+
+  filtered.forEach(p => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "product-tile";
+    btn.disabled = Number(p.stock || 0) <= 0;
+    btn.innerHTML = `
+      <div class="d-flex justify-content-between gap-1 mb-1">
+        <span class="badge text-bg-dark border border-secondary-subtle">${escapeHTML(p.category || "Otros")}</span>
+        <small class="text-secondary">${Number(p.stock || 0)} u.</small>
+      </div>
+      <div class="fw-semibold small text-truncate" title="${escapeHTML(p.name)}">${escapeHTML(p.name)}</div>
+      <div class="price mt-2">${money(p.price)}</div>
+      <small class="text-secondary d-block text-truncate">${escapeHTML(p.id)}</small>
+    `;
+    btn.addEventListener("click", () => addToCart(p.id));
+    wrap.appendChild(btn);
+  });
 }
 
 function renderCart() {
@@ -185,7 +210,7 @@ function renderCart() {
     if ($("cartNet")) $("cartNet").textContent = "$0";
     if ($("cartIva")) $("cartIva").textContent = "$0";
     if ($("receiptCount")) $("receiptCount").textContent = "0 ítems";
-    if ($("mobileBarItems")) $("mobileBarItems").textContent = `0 ítems · ${selectedFamily}`;
+    if ($("mobileBarItems")) $("mobileBarItems").textContent = selectedFamily ? `0 ítems · ${selectedFamily}` : "0 ítems";
     if ($("mobileBarTotal")) $("mobileBarTotal").textContent = "$0";
     if ($("receiptFolio")) $("receiptFolio").textContent = `Folio #${String(salesCache.length + 1).padStart(4, "0")}`;
     if ($("receiptClock")) $("receiptClock").textContent = new Date().toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
@@ -228,7 +253,7 @@ function renderCart() {
   if ($("receiptCount")) $("receiptCount").textContent = `${totalUnits} ítems`;
   if ($("receiptFolio")) $("receiptFolio").textContent = `Folio #${String(salesCache.length + 1).padStart(4, "0")}`;
   if ($("receiptClock")) $("receiptClock").textContent = new Date().toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
-  if ($("mobileBarItems")) $("mobileBarItems").textContent = `${totalUnits} ítems · ${selectedFamily}`;
+  if ($("mobileBarItems")) $("mobileBarItems").textContent = selectedFamily ? `${totalUnits} ítems · ${selectedFamily}` : `${totalUnits} ítems`;
   if ($("mobileBarTotal")) $("mobileBarTotal").textContent = money(total);
 }
 
@@ -826,6 +851,10 @@ function render() { renderProducts(); renderCart(); renderHistory(); }
 document.querySelector('[data-bs-target="#tab-finance"]').addEventListener("shown.bs.tab", renderFinance);
 document.querySelector('[data-bs-target="#tab-cash"]').addEventListener("shown.bs.tab", renderCashBox);
 $("topOrderBy")?.addEventListener("change", renderTopProducts);
+$("closeFamilyBtn")?.addEventListener("click", () => {
+  selectedFamily = null;
+  renderProducts();
+});
 $("search").addEventListener("input", renderProducts);
 $("search").addEventListener("keydown", e => {
   if (e.key === "Enter" && addToCart($("search").value.trim())) $("search").value = "";
