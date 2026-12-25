@@ -90,6 +90,17 @@ body {
   margin: 0 auto;
 }
 
+.family-bar {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+.family-pill {
+  white-space: nowrap;
+  border-radius: 999px;
+}
+
 .products-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
@@ -111,5 +122,29 @@ body {
 .product-tile:disabled { opacity: 0.45; }
 .product-tile .price { font-size: 1.15rem; font-weight: 800; color: var(--accent); }
 
-.sticky-cart { position: sticky; top: 82px; }
+.receipt-panel {
+  border-left: 3px solid var(--accent);
+}
+@media (min-width: 992px) {
+  .receipt-panel {
+    position: sticky;
+    top: 82px;
+  }
+}
+@media (max-width: 991.98px) {
+  .pos-has-mobile-bar {
+    padding-bottom: 84px;
+  }
+  .mobile-receipt-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1040;
+    background: rgba(11, 17, 32, 0.96);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border);
+    padding: 10px 14px;
+  }
+}
 .cart-items { max-height: 320px; overflow-y: auto; }
