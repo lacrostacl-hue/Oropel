@@ -114,7 +114,10 @@
             <div class="card glass-card border-0">
               <div class="card-body">
                 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
-                  <h5 class="card-title mb-0 fw-bold">Catálogo por familias</h5>
+                  <div>
+                    <h5 class="card-title mb-0 fw-bold">Familias de productos</h5>
+                    <small class="text-secondary">Toca una familia para desplegar sus productos</small>
+                  </div>
                   <div class="input-group" style="max-width: 440px;">
                     <span class="input-group-text bg-dark border-secondary-subtle"><i class="bi bi-search"></i></span>
                     <input id="search" type="search" class="form-control bg-dark border-secondary-subtle" placeholder="Buscar o pistolear código...">
@@ -124,8 +127,21 @@
                   </div>
                 </div>
 
-                <div id="familyTabs" class="family-bar mb-3" role="tablist"></div>
-                <div id="products" class="products-grid"></div>
+                <div id="familyTabs" class="families-grid mb-3" role="tablist"></div>
+
+                <div id="familyDrawer" class="family-drawer" style="display:none;">
+                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom border-secondary-subtle">
+                    <div class="d-flex align-items-center gap-2">
+                      <i class="bi bi-folder2-open text-accent fs-5"></i>
+                      <h6 class="mb-0 fw-bold" id="activeFamilyTitle">Familia</h6>
+                      <span class="badge text-bg-dark border border-secondary-subtle" id="activeFamilyCount">0</span>
+                    </div>
+                    <button id="closeFamilyBtn" type="button" class="btn btn-sm btn-outline-secondary">
+                      <i class="bi bi-chevron-up me-1"></i> Ocultar productos
+                    </button>
+                  </div>
+                  <div id="products" class="products-grid"></div>
+                </div>
               </div>
             </div>
           </div>
