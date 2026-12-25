@@ -13,7 +13,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body>
-  <nav class="navbar navbar-expand-lg sticky-top glass-nav border-bottom border-secondary-subtle">
+  <nav class="navbar navbar-expand-lg sticky-top glass-nav border-bottom border-secondary-subtle no-print">
     <div class="container-xxl">
       <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="#">
         <span class="brand-badge"><i class="bi bi-stars"></i></span>
@@ -34,7 +34,7 @@
     </div>
   </nav>
 
-  <main class="container-xxl py-4">
+  <main class="container-xxl py-4 no-print">
     <ul class="nav nav-pills gap-2 mb-4 flex-nowrap overflow-auto pb-1" id="mainTabs" role="tablist">
       <li class="nav-item">
         <button class="nav-link active fw-semibold" data-bs-toggle="pill" data-bs-target="#tab-pos" type="button">
@@ -158,8 +158,11 @@
                   <span id="receiptClock">--:--</span>
                 </div>
 
-                <div id="cartItems" class="cart-items mb-3">
+                <div id="cartItems" class="cart-items mb-2">
                   <p class="text-secondary text-center py-4 mb-0">Agrega o pistolea productos para comenzar.</p>
+                </div>
+                <div class="small text-secondary text-end mb-2" style="font-size:11px;">
+                  Tip: toca el precio de un ítem para descuento rápido
                 </div>
 
                 <div class="small text-secondary border-top border-secondary-subtle pt-2">
@@ -173,24 +176,54 @@
                   </div>
                 </div>
 
-                <div class="d-flex justify-content-between align-items-center py-3 border-top border-secondary-subtle mt-2">
+                <div class="d-flex justify-content-between align-items-center py-2 border-top border-secondary-subtle mt-2">
                   <span class="text-secondary fw-semibold">Total</span>
                   <span id="cartTotal" class="fs-3 fw-bold text-accent">$0</span>
                 </div>
 
-                <label for="payment" class="form-label small text-secondary">Medio de pago</label>
-                <select id="payment" class="form-select bg-dark border-secondary-subtle mb-3">
+                <label for="payment" class="form-label small text-secondary mb-1">Medio de pago</label>
+                <select id="payment" class="form-select bg-dark border-secondary-subtle mb-2">
                   <option value="Efectivo">Efectivo</option>
                   <option value="Débito">Débito</option>
                   <option value="Crédito">Crédito</option>
                   <option value="Transferencia">Transferencia</option>
+                  <option value="Por cobrar">Por cobrar / Fiado</option>
                 </select>
+
+                <!-- Calculadora de vuelto (solo Efectivo) -->
+                <div id="cashChangeBox" class="bg-dark border border-secondary-subtle rounded p-2 mb-2">
+                  <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                    <label for="cashGiven" class="small text-secondary mb-0">Paga con:</label>
+                    <input id="cashGiven" type="number" min="0" step="100" class="form-control form-control-sm bg-black border-secondary-subtle text-end" style="max-width:130px;" placeholder="$0">
+                  </div>
+                  <div class="d-flex gap-1 flex-wrap mb-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 quick-cash" data-cash="2000">$2.000</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 quick-cash" data-cash="5000">$5.000</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 quick-cash" data-cash="10000">$10.000</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 quick-cash" data-cash="20000">$20.000</button>
+                  </div>
+                  <div class="d-flex justify-content-between align-items-center">
+                    <span class="small text-secondary">Vuelto:</span>
+                    <strong id="cashChangeOut" class="fs-5 text-warning">$0</strong>
+                  </div>
+                </div>
+
+                <!-- Cliente opcional (útil para Por cobrar) -->
+                <div id="saleCustomerBox" class="mb-3" style="display:none;">
+                  <label for="saleCustomer" class="form-label small text-secondary mb-1">Nombre cliente (Por cobrar)</label>
+                  <input id="saleCustomer" class="form-control form-control-sm bg-dark border-secondary-subtle" placeholder="Ej: Juan Pérez / Carro esquina">
+                </div>
 
                 <div class="d-grid gap-2">
                   <button id="sellButton" class="btn btn-accent btn-lg fw-bold" type="button">
                     <i class="bi bi-check2-circle me-1"></i> Confirmar venta
                   </button>
-                  <button id="clearButton" class="btn btn-outline-secondary" type="button">Vaciar boleta</button>
+                  <div class="d-flex gap-2">
+                    <button id="printCurrentBtn" class="btn btn-outline-info flex-grow-1" type="button">
+                      <i class="bi bi-printer me-1"></i> Imprimir ticket
+                    </button>
+                    <button id="clearButton" class="btn btn-outline-secondary flex-grow-1" type="button">Vaciar</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -210,7 +243,7 @@
 
       <!-- TAB 2: PRODUCTOS / EXCEL -->
       <div class="tab-pane fade" id="tab-products">
-        <div class="card glass-card border-0">
+        <div class="card glass-card border-0 mb-4">
           <div class="card-body">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
               <div>
@@ -261,6 +294,24 @@
             </form>
           </div>
         </div>
+
+        <!-- ALERTA STOCK CRÍTICO -->
+        <div class="card glass-card border-0">
+          <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <div>
+                <h5 class="card-title fw-bold mb-0"><i class="bi bi-exclamation-triangle text-warning me-1"></i> Stock crítico (≤ 2 u.)</h5>
+                <small class="text-secondary">Lista rápida para reposición y compras</small>
+              </div>
+              <div class="d-flex gap-2">
+                <button id="copyRestockBtn" class="btn btn-sm btn-outline-success" type="button">
+                  <i class="bi bi-whatsapp me-1"></i> Copiar lista para WhatsApp
+                </button>
+              </div>
+            </div>
+            <div id="lowStockList" class="table-responsive"></div>
+          </div>
+        </div>
       </div>
 
       <!-- TAB 3: FINANZAS & F29 -->
@@ -286,8 +337,8 @@
           </div>
           <div class="col-6 col-md-4 col-xl-2">
             <div class="kpi-widget" role="button" data-widget="f29">
-              <span class="kpi-label">IVA Crédito</span>
-              <div class="kpi-value mt-1 text-info" id="finIvaBuy">$0</div>
+              <span class="kpi-label">Gastos Caja</span>
+              <div class="kpi-value mt-1 text-danger" id="finExpenses">$0</div>
             </div>
           </div>
           <div class="col-6 col-md-4 col-xl-2">
@@ -307,19 +358,19 @@
         <div class="row g-3 mb-4">
           <div class="col-md-4">
             <div class="kpi-widget" role="button" data-widget="split">
-              <span class="kpi-label">60% Utilidad Neta</span>
+              <span class="kpi-label">60% Utilidad Neta (disp.)</span>
               <div class="kpi-value mt-1 text-accent" id="dist60">$0</div>
             </div>
           </div>
           <div class="col-md-4">
             <div class="kpi-widget" role="button" data-widget="split">
-              <span class="kpi-label">20% Agua y Luz</span>
+              <span class="kpi-label">20% Agua y Luz (disp.)</span>
               <div class="kpi-value mt-1 text-info" id="dist20a">$0</div>
             </div>
           </div>
           <div class="col-md-4">
             <div class="kpi-widget" role="button" data-widget="split">
-              <span class="kpi-label">20% Petróleo</span>
+              <span class="kpi-label">20% Petróleo (disp.)</span>
               <div class="kpi-value mt-1 text-warning" id="dist20b">$0</div>
             </div>
           </div>
@@ -404,9 +455,12 @@
       <div class="tab-pane fade" id="tab-history">
         <div class="card glass-card border-0">
           <div class="card-body">
-            <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
               <h5 class="card-title fw-bold mb-0">Últimas ventas (editable)</h5>
-              <span id="pendingCount" class="badge text-bg-warning">0 pendientes</span>
+              <div class="d-flex align-items-center gap-2">
+                <span id="receivableBadge" class="badge text-bg-danger">0 por cobrar</span>
+                <span id="pendingCount" class="badge text-bg-warning">0 pendientes</span>
+              </div>
             </div>
             <div class="table-responsive">
               <table class="table table-dark table-hover align-middle mb-0">
@@ -461,6 +515,14 @@
                       <strong class="text-accent" id="cashSalesCash">$0</strong>
                     </div>
                     <div class="d-flex justify-content-between">
+                      <span class="text-secondary">Ingresos extra (+)</span>
+                      <strong class="text-success" id="cashMovIn">$0</strong>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                      <span class="text-secondary">Gastos / Retiros (−)</span>
+                      <strong class="text-danger" id="cashMovOut">$0</strong>
+                    </div>
+                    <div class="d-flex justify-content-between">
                       <span class="text-secondary">Otros medios (Déb/Créd/Transf)</span>
                       <strong class="text-info" id="cashSalesOther">$0</strong>
                     </div>
@@ -489,6 +551,40 @@
                   <button id="closeCashBtn" class="btn btn-warning btn-lg w-100 fw-bold text-dark" type="button">
                     <i class="bi bi-lock me-1"></i> Cerrar Caja
                   </button>
+                </div>
+
+                <!-- Ingresos / Gastos del turno -->
+                <div id="cashMovementFormBox" class="mt-4 pt-3 border-top border-secondary-subtle" style="display:none;">
+                  <h6 class="fw-bold mb-2"><i class="bi bi-arrow-left-right text-warning me-1"></i> Ingresar o Sacar Dinero</h6>
+                  <div class="row g-2">
+                    <div class="col-5">
+                      <select id="movType" class="form-select form-select-sm bg-dark border-secondary-subtle">
+                        <option value="out">− Sacar (Gasto)</option>
+                        <option value="in">+ Agregar dinero</option>
+                      </select>
+                    </div>
+                    <div class="col-7">
+                      <select id="movCategory" class="form-select form-select-sm bg-dark border-secondary-subtle">
+                        <option value="Insumos">Insumos / Mercadería</option>
+                        <option value="Petroleo">Petróleo / Bencina</option>
+                        <option value="Servicios">Agua / Luz / Gas</option>
+                        <option value="Sencillo">Sencillo / Cambio</option>
+                        <option value="Otro">Otro gasto/ingreso</option>
+                      </select>
+                    </div>
+                    <div class="col-5">
+                      <input id="movAmount" type="number" min="1" step="10" class="form-control form-control-sm bg-dark border-secondary-subtle" placeholder="Monto $">
+                    </div>
+                    <div class="col-7">
+                      <input id="movNote" class="form-control form-control-sm bg-dark border-secondary-subtle" placeholder="Motivo (ej: Gas 15kg)">
+                    </div>
+                    <div class="col-12">
+                      <button id="addCashMovBtn" type="button" class="btn btn-sm btn-outline-warning w-100 fw-semibold">
+                        <i class="bi bi-plus-circle me-1"></i> Registrar movimiento
+                      </button>
+                    </div>
+                  </div>
+                  <div id="activeMovementsList" class="vstack gap-1 mt-2 small"></div>
                 </div>
               </div>
             </div>
@@ -521,8 +617,11 @@
     </div>
   </main>
 
+  <!-- ÁREA EXCLUSIVA PARA IMPRESIÓN DE TICKET TÉRMICO -->
+  <div id="printTicket" class="print-only"></div>
+
   <!-- MODAL WIDGET -->
-  <div class="modal fade" id="widgetModal" tabindex="-1">
+  <div class="modal fade no-print" id="widgetModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered modal-lg">
       <div class="modal-content glass-card border-secondary-subtle">
         <div class="modal-header border-secondary-subtle">
@@ -535,7 +634,7 @@
   </div>
 
   <!-- MODAL ESCÁNER -->
-  <div class="modal fade" id="scannerModal" tabindex="-1">
+  <div class="modal fade no-print" id="scannerModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content glass-card border-secondary-subtle">
         <div class="modal-header border-secondary-subtle">
@@ -551,7 +650,7 @@
   </div>
 
   <!-- MODAL EDITAR VENTA -->
-  <div class="modal fade" id="editSaleModal" tabindex="-1">
+  <div class="modal fade no-print" id="editSaleModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content glass-card border-secondary-subtle">
         <div class="modal-header border-secondary-subtle">
@@ -566,6 +665,7 @@
             <option value="Débito">Débito</option>
             <option value="Crédito">Crédito</option>
             <option value="Transferencia">Transferencia</option>
+            <option value="Por cobrar">Por cobrar</option>
           </select>
           <div id="editSaleItems" class="vstack gap-2"></div>
         </div>
@@ -577,7 +677,7 @@
     </div>
   </div>
 
-  <div class="toast-container position-fixed bottom-0 start-50 translate-middle-x p-3">
+  <div class="toast-container position-fixed bottom-0 start-50 translate-middle-x p-3 no-print">
     <div id="toast" class="toast align-items-center text-bg-dark border border-success-subtle" role="alert">
       <div class="d-flex">
         <div class="toast-body" id="toastMsg"></div>
