@@ -134,13 +134,26 @@ body {
 .product-tile:disabled { opacity: 0.45; }
 .product-tile .price { font-size: 1.15rem; font-weight: 800; color: var(--accent); }
 
+/* Evita que algún ancestro rompa position: sticky */
+#tab-pos,
+#tab-pos > .row {
+  overflow: visible !important;
+}
+
 .receipt-panel { border-left: 3px solid var(--accent); }
-.cart-items { max-height: 280px; overflow-y: auto; }
+.cart-items { max-height: 220px; overflow-y: auto; }
 .cart-price-btn { cursor: pointer; text-decoration: underline dotted; }
 
 @media (min-width: 992px) {
-  .receipt-panel { position: sticky; top: 82px; }
+  .receipt-panel {
+    position: sticky;
+    top: 78px;
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
 }
+
 @media (max-width: 991.98px) {
   .pos-has-mobile-bar { padding-bottom: 84px; }
   .mobile-receipt-bar {
