@@ -1,4 +1,4 @@
-const CACHE_NAME = "caja-pos-v5";
+const CACHE_NAME = "caja-pos-v6";
 const APP_FILES = [
   "./",
   "./index.html",
