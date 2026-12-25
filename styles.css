@@ -90,15 +90,34 @@ body {
   margin: 0 auto;
 }
 
-.family-bar {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 6px;
+.families-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 12px;
 }
-.family-pill {
-  white-space: nowrap;
-  border-radius: 999px;
+.family-card-btn {
+  background: linear-gradient(145deg, rgba(27, 41, 64, 0.92), rgba(15, 23, 42, 0.95));
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px 16px;
+  text-align: left;
+  color: inherit;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.family-card-btn:hover,
+.family-card-btn.active {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
+}
+.family-card-btn.active {
+  background: rgba(74, 222, 128, 0.14);
+}
+.family-drawer {
+  background: rgba(11, 17, 32, 0.65);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px;
 }
 
 .products-grid {
