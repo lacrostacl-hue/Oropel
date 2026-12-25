@@ -109,7 +109,7 @@
           </div>
         </div>
 
-        <div class="row g-4 pos-has-mobile-bar">
+        <div class="row g-4 pos-has-mobile-bar align-items-start">
           <div class="col-lg-7 col-xl-8">
             <div class="card glass-card border-0">
               <div class="card-body">
@@ -235,7 +235,7 @@
             <div class="small text-secondary" id="mobileBarItems">0 ítems</div>
             <div class="fw-bold text-accent fs-5" id="mobileBarTotal">$0</div>
           </div>
-          <a href="#receiptColumn" class="btn btn-accent fw-bold px-3">
+          <a href="#receiptColumn" id="openMobileReceiptBtn" class="btn btn-accent fw-bold px-3">
             <i class="bi bi-receipt me-1"></i> Ver boleta
           </a>
         </div>
@@ -295,7 +295,6 @@
           </div>
         </div>
 
-        <!-- ALERTA STOCK CRÍTICO -->
         <div class="card glass-card border-0">
           <div class="card-body">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -303,11 +302,9 @@
                 <h5 class="card-title fw-bold mb-0"><i class="bi bi-exclamation-triangle text-warning me-1"></i> Stock crítico (≤ 2 u.)</h5>
                 <small class="text-secondary">Lista rápida para reposición y compras</small>
               </div>
-              <div class="d-flex gap-2">
-                <button id="copyRestockBtn" class="btn btn-sm btn-outline-success" type="button">
-                  <i class="bi bi-whatsapp me-1"></i> Copiar lista para WhatsApp
-                </button>
-              </div>
+              <button id="copyRestockBtn" class="btn btn-sm btn-outline-success" type="button">
+                <i class="bi bi-whatsapp me-1"></i> Copiar lista para WhatsApp
+              </button>
             </div>
             <div id="lowStockList" class="table-responsive"></div>
           </div>
@@ -553,7 +550,6 @@
                   </button>
                 </div>
 
-                <!-- Ingresos / Gastos del turno -->
                 <div id="cashMovementFormBox" class="mt-4 pt-3 border-top border-secondary-subtle" style="display:none;">
                   <h6 class="fw-bold mb-2"><i class="bi bi-arrow-left-right text-warning me-1"></i> Ingresar o Sacar Dinero</h6>
                   <div class="row g-2">
@@ -619,6 +615,19 @@
 
   <!-- ÁREA EXCLUSIVA PARA IMPRESIÓN DE TICKET TÉRMICO -->
   <div id="printTicket" class="print-only"></div>
+
+  <!-- MODAL BOLETA EN CELULAR -->
+  <div class="modal fade no-print" id="mobileReceiptModal" tabindex="-1">
+    <div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable">
+      <div class="modal-content glass-card border-secondary-subtle">
+        <div class="modal-header border-secondary-subtle">
+          <h5 class="modal-title fw-bold">Boleta en curso</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="mobileReceiptBody"></div>
+      </div>
+    </div>
+  </div>
 
   <!-- MODAL WIDGET -->
   <div class="modal fade no-print" id="widgetModal" tabindex="-1">
