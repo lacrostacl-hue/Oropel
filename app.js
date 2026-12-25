@@ -20,11 +20,13 @@ const db = getDatabase(app);
 
 const DB_NAME = "caja-pos-local";
 const STORE_NAME = "data";
+const FAMILIES = ["Todas", "Alimentos", "Bebidas", "Aseo", "Golosinas", "Otros"];
 
 let products = [];
 let salesCache = [];
 let cashSessions = [];
 let cart = [];
+let selectedFamily = "Todas";
 let cloudReady = false;
 let authReady = false;
 let syncing = false;
@@ -50,6 +52,19 @@ const bsToast = new bootstrap.Toast($("toast"), { delay: 3500 });
 function notify(msg) {
   $("toastMsg").textContent = msg;
   bsToast.show();
+}
+
+/* Detección PC / Celular */
+function detectDeviceMode() {
+  const isMobileUA = navigator.userAgentData?.mobile ?? /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  const isSmallScreen = window.matchMedia("(max-width: 991.98px)").matches;
+  const mode = (isMobileUA || isSmallScreen) ? "Celular" : "PC";
+  document.body.dataset.device = mode.toLowerCase();
+  if ($("deviceBadge")) {
+    $("deviceBadge").innerHTML = mode === "Celular"
+      ? '<i class="bi bi-phone me-1"></i>Celular'
+      : '<i class="bi bi-pc-display me-1"></i>PC';
+  }
 }
 
 /* IndexedDB */
@@ -105,14 +120,42 @@ const postSheet = payload => SHEETS_API_URL.startsWith("http")
   ? fetch(SHEETS_API_URL, { method: "POST", body: JSON.stringify(payload) }).catch(() => {})
   : Promise.resolve();
 
-/* Catálogo & Carrito */
+/* Familias, Catálogo & Boleta */
+function renderFamilyTabs() {
+  const bar = $("familyTabs");
+  if (!bar) return;
+  const extraFamilies = products.map(p => p.category || "Otros").filter(c => !FAMILIES.includes(c));
+  const allFamilies = [...FAMILIES, ...new Set(extraFamilies)];
+
+  bar.innerHTML = allFamilies.map(fam => {
+    const count = fam === "Todas"
+      ? products.length
+      : products.filter(p => (p.category || "Otros") === fam).length;
+    const active = selectedFamily === fam ? "btn-accent fw-bold" : "btn-outline-secondary";
+    return `<button type="button" class="btn btn-sm family-pill ${active}" data-fam="${escapeHTML(fam)}">${escapeHTML(fam)} <span class="opacity-75">(${count})</span></button>`;
+  }).join("");
+
+  bar.querySelectorAll("[data-fam]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      selectedFamily = btn.dataset.fam;
+      renderProducts();
+    });
+  });
+}
+
 function renderProducts() {
+  renderFamilyTabs();
   const q = ($("search").value || "").trim().toLowerCase();
   const wrap = $("products");
   wrap.innerHTML = "";
 
   products
-    .filter(p => p.name.toLowerCase().includes(q) || String(p.id).toLowerCase().includes(q) || String(p.category || "").toLowerCase().includes(q))
+    .filter(p => {
+      const fam = p.category || "Otros";
+      const matchFam = selectedFamily === "Todas" || fam === selectedFamily;
+      const matchQ = !q || p.name.toLowerCase().includes(q) || String(p.id).toLowerCase().includes(q) || fam.toLowerCase().includes(q);
+      return matchFam && matchQ;
+    })
     .forEach(p => {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -139,21 +182,32 @@ function renderCart() {
   if (!cart.length) {
     wrap.innerHTML = `<p class="text-secondary text-center py-4 mb-0">Agrega o pistolea productos para comenzar.</p>`;
     $("cartTotal").textContent = "$0";
+    if ($("cartNet")) $("cartNet").textContent = "$0";
+    if ($("cartIva")) $("cartIva").textContent = "$0";
+    if ($("receiptCount")) $("receiptCount").textContent = "0 ítems";
+    if ($("mobileBarItems")) $("mobileBarItems").textContent = `0 ítems · ${selectedFamily}`;
+    if ($("mobileBarTotal")) $("mobileBarTotal").textContent = "$0";
+    if ($("receiptFolio")) $("receiptFolio").textContent = `Folio #${String(salesCache.length + 1).padStart(4, "0")}`;
+    if ($("receiptClock")) $("receiptClock").textContent = new Date().toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
     return;
   }
+
   wrap.innerHTML = "";
   let total = 0;
+  let totalUnits = 0;
 
   cart.forEach(it => {
     const p = products.find(x => x.id === it.id);
     if (!p) return;
-    total += Number(p.price) * it.qty;
+    const lineTotal = Number(p.price) * it.qty;
+    total += lineTotal;
+    totalUnits += it.qty;
     const row = document.createElement("div");
     row.className = "d-flex justify-content-between align-items-center py-2 border-bottom border-secondary-subtle";
     row.innerHTML = `
       <div class="me-2 overflow-hidden">
         <div class="fw-semibold small text-truncate">${escapeHTML(p.name)}</div>
-        <small class="text-secondary">${money(p.price)} c/u</small>
+        <small class="text-secondary">${money(p.price)} c/u · <strong>${money(lineTotal)}</strong></small>
       </div>
       <div class="btn-group btn-group-sm">
         <button class="btn btn-outline-secondary" data-d="-1">−</button>
@@ -166,7 +220,16 @@ function renderCart() {
     wrap.appendChild(row);
   });
 
+  const iva = Math.round(total * 19 / 119);
+  const net = total - iva;
   $("cartTotal").textContent = money(total);
+  if ($("cartNet")) $("cartNet").textContent = money(net);
+  if ($("cartIva")) $("cartIva").textContent = money(iva);
+  if ($("receiptCount")) $("receiptCount").textContent = `${totalUnits} ítems`;
+  if ($("receiptFolio")) $("receiptFolio").textContent = `Folio #${String(salesCache.length + 1).padStart(4, "0")}`;
+  if ($("receiptClock")) $("receiptClock").textContent = new Date().toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
+  if ($("mobileBarItems")) $("mobileBarItems").textContent = `${totalUnits} ítems · ${selectedFamily}`;
+  if ($("mobileBarTotal")) $("mobileBarTotal").textContent = money(total);
 }
 
 function addToCart(id) {
@@ -330,7 +393,7 @@ function renderFinance() {
       cutout: "62%",
       onClick: (_, els) => {
         if (!els.length) return;
-        $("search").value = catLabels[els[0].index];
+        selectedFamily = catLabels[els[0].index];
         document.querySelector('[data-bs-target="#tab-pos"]').click();
         renderProducts();
       }
@@ -524,7 +587,7 @@ $("exportCsvBtn").addEventListener("click", () => {
 
 /* Venta & Sincronización */
 async function confirmSale() {
-  if (confirmingSale || !cart.length) return notify("El carrito está vacío.");
+  if (confirmingSale || !cart.length) return notify("La boleta está vacía.");
   confirmingSale = true;
   $("sellButton").disabled = true;
   try {
@@ -808,6 +871,9 @@ async function startFirebase() {
     $("connectionDot").style.background = "orange";
   }
 }
+
+detectDeviceMode();
+window.addEventListener("resize", detectDeviceMode);
 
 products = (await localGet("products")) || [];
 salesCache = (await localGet("sales")) || [];
