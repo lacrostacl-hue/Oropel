@@ -21,7 +21,8 @@
         <span class="badge rounded-pill text-bg-dark border border-success-subtle small d-none d-sm-inline">Excel + Firebase</span>
       </a>
 
-      <div class="d-flex align-items-center gap-3">
+      <div class="d-flex align-items-center gap-2 gap-sm-3">
+        <span id="deviceBadge" class="badge rounded-pill text-bg-dark border border-info-subtle small">Detectando...</span>
         <div class="status-pill d-flex align-items-center gap-2">
           <span id="connectionDot" class="dot"></span>
           <span id="connectionText" class="small">Iniciando...</span>
@@ -108,12 +109,12 @@
           </div>
         </div>
 
-        <div class="row g-4">
-          <div class="col-lg-8">
+        <div class="row g-4 pos-has-mobile-bar">
+          <div class="col-lg-7 col-xl-8">
             <div class="card glass-card border-0">
               <div class="card-body">
                 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
-                  <h5 class="card-title mb-0 fw-bold">Catálogo</h5>
+                  <h5 class="card-title mb-0 fw-bold">Catálogo por familias</h5>
                   <div class="input-group" style="max-width: 440px;">
                     <span class="input-group-text bg-dark border-secondary-subtle"><i class="bi bi-search"></i></span>
                     <input id="search" type="search" class="form-control bg-dark border-secondary-subtle" placeholder="Buscar o pistolear código...">
@@ -122,20 +123,41 @@
                     </button>
                   </div>
                 </div>
+
+                <div id="familyTabs" class="family-bar mb-3" role="tablist"></div>
                 <div id="products" class="products-grid"></div>
               </div>
             </div>
           </div>
 
-          <div class="col-lg-4">
-            <div class="card glass-card border-0 sticky-cart">
+          <div class="col-lg-5 col-xl-4" id="receiptColumn">
+            <div class="card glass-card border-0 receipt-panel">
               <div class="card-body">
-                <h5 class="card-title fw-bold mb-3"><i class="bi bi-bag-check text-accent me-1"></i> Venta actual</h5>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <h5 class="card-title fw-bold mb-0"><i class="bi bi-receipt-cutoff text-accent me-1"></i> Boleta en curso</h5>
+                  <span id="receiptCount" class="badge text-bg-dark border border-secondary-subtle">0 ítems</span>
+                </div>
+                <div class="d-flex justify-content-between small text-secondary border-bottom border-secondary-subtle pb-2 mb-2">
+                  <span id="receiptFolio">Folio #---</span>
+                  <span id="receiptClock">--:--</span>
+                </div>
+
                 <div id="cartItems" class="cart-items mb-3">
                   <p class="text-secondary text-center py-4 mb-0">Agrega o pistolea productos para comenzar.</p>
                 </div>
 
-                <div class="d-flex justify-content-between align-items-center py-3 border-top border-secondary-subtle">
+                <div class="small text-secondary border-top border-secondary-subtle pt-2">
+                  <div class="d-flex justify-content-between">
+                    <span>Neto aprox.</span>
+                    <span id="cartNet">$0</span>
+                  </div>
+                  <div class="d-flex justify-content-between">
+                    <span>IVA (19%)</span>
+                    <span id="cartIva">$0</span>
+                  </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center py-3 border-top border-secondary-subtle mt-2">
                   <span class="text-secondary fw-semibold">Total</span>
                   <span id="cartTotal" class="fs-3 fw-bold text-accent">$0</span>
                 </div>
@@ -152,11 +174,21 @@
                   <button id="sellButton" class="btn btn-accent btn-lg fw-bold" type="button">
                     <i class="bi bi-check2-circle me-1"></i> Confirmar venta
                   </button>
-                  <button id="clearButton" class="btn btn-outline-secondary" type="button">Vaciar carrito</button>
+                  <button id="clearButton" class="btn btn-outline-secondary" type="button">Vaciar boleta</button>
                 </div>
               </div>
             </div>
           </div>
+        </div>
+
+        <div class="mobile-receipt-bar d-lg-none d-flex justify-content-between align-items-center gap-2">
+          <div>
+            <div class="small text-secondary" id="mobileBarItems">0 ítems</div>
+            <div class="fw-bold text-accent fs-5" id="mobileBarTotal">$0</div>
+          </div>
+          <a href="#receiptColumn" class="btn btn-accent fw-bold px-3">
+            <i class="bi bi-receipt me-1"></i> Ver boleta
+          </a>
         </div>
       </div>
 
@@ -184,7 +216,7 @@
                 <input id="pName" class="form-control bg-dark border-secondary-subtle" required>
               </div>
               <div class="col-md-3">
-                <label class="form-label small">Categoría</label>
+                <label class="form-label small">Categoría / Familia</label>
                 <select id="pCategory" class="form-select bg-dark border-secondary-subtle">
                   <option value="Alimentos">Alimentos</option>
                   <option value="Aseo">Aseo</option>
