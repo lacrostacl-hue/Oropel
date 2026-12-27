@@ -32,6 +32,7 @@ let cloudReady = false;
 let authReady = false;
 let syncing = false;
 let confirmingSale = false;
+let scanLocked = false;
 let html5Qr = null;
 let chartCat = null, chartPay = null, chartByDay = null, chartByHour = null;
 
@@ -62,6 +63,25 @@ function notify(msg) {
   $("toastMsg").textContent = msg;
   bsToast.show();
 }
+
+function openModalOverReceipt(modalInstance) {
+  modalInstance.show();
+  requestAnimationFrame(() => {
+    const backdrops = document.querySelectorAll(".modal-backdrop");
+    if (backdrops.length) {
+      const last = backdrops[backdrops.length - 1];
+      last.style.zIndex = "1075";
+    }
+  });
+}
+
+["quickSaleModal", "quickCreateProductModal", "scannerModal"].forEach(id => {
+  $(id)?.addEventListener("hidden.bs.modal", () => {
+    if (mobileReceiptModalEl?.classList.contains("show")) {
+      document.body.classList.add("modal-open");
+    }
+  });
+});
 
 function detectDeviceMode() {
   const isMobileUA = navigator.userAgentData?.mobile ?? /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
@@ -978,29 +998,48 @@ $("closeCashBtn").addEventListener("click", async () => {
 $("receiptScanBtn")?.addEventListener("click", () => $("scanButton")?.click());
 
 $("scanButton").addEventListener("click", async () => {
-  scannerModal.show(); $("scannerStatus").textContent = "Iniciando cámara...";
+  scanLocked = false;
+  openModalOverReceipt(scannerModal);
+  $("scannerStatus").textContent = "Iniciando cámara...";
   html5Qr = new Html5Qrcode("reader");
   try {
-    await html5Qr.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 240, height: 120 } }, code => {
-      const clean = String(code).trim(); scannerModal.hide();
-      if (addToCart(clean)) {
-        notify(`Agregado: ${clean}`);
-      } else if (isMobileDevice()) {
-        $("qcCode").value = clean;
-        $("qcName").value = "";
-        $("qcPrice").value = "";
-        $("qcStock").value = "1";
-        $("qcCostNet").value = "0";
-        quickCreateProductModal.show();
-      } else {
-        document.querySelector('[data-bs-target="#tab-products"]').click();
-        $("pId").value = clean;
-        notify(`Código ${clean} nuevo.`);
+    await html5Qr.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 240, height: 120 } },
+      async code => {
+        if (scanLocked) return;
+        scanLocked = true;
+        const clean = String(code).trim();
+        try { await html5Qr?.stop(); } catch (_) {}
+        scannerModal.hide();
+
+        if (addToCart(clean)) {
+          notify(`Agregado: ${clean}`);
+        } else if (isMobileDevice()) {
+          $("qcCode").value = clean;
+          $("qcName").value = "";
+          $("qcPrice").value = "";
+          $("qcStock").value = "1";
+          $("qcCostNet").value = "0";
+          openModalOverReceipt(quickCreateProductModal);
+        } else {
+          document.querySelector('[data-bs-target="#tab-products"]').click();
+          $("pId").value = clean;
+          notify(`Código ${clean} nuevo.`);
+        }
       }
-    });
-  } catch (_) { $("scannerStatus").textContent = "No se pudo abrir la cámara (requiere HTTPS)."; }
+    );
+  } catch (_) {
+    $("scannerStatus").textContent = "No se pudo abrir la cámara (requiere HTTPS).";
+  }
 });
-$("scannerModal").addEventListener("hidden.bs.modal", async () => { if (html5Qr) { try { await html5Qr.stop(); } catch (_) {} html5Qr = null; } });
+
+$("scannerModal").addEventListener("hidden.bs.modal", async () => {
+  if (html5Qr) {
+    try { await html5Qr.stop(); } catch (_) {}
+    html5Qr = null;
+  }
+});
 
 $("quickCreateProductForm")?.addEventListener("submit", async e => {
   e.preventDefault();
@@ -1025,12 +1064,13 @@ $("quickCreateProductForm")?.addEventListener("submit", async e => {
   notify(`Creado y agregado: ${product.name}`);
 });
 
-/* Venta rápida por precio (Celular) */
+/* Venta rápida por precio (Celular - encima de boleta) */
 $("quickPriceBtn")?.addEventListener("click", () => {
   $("quickPriceInput").value = "";
   $("quickNameInput").value = "";
   $("quickCatInput").value = "Otros";
-  quickSaleModal.show();
+  openModalOverReceipt(quickSaleModal);
+  setTimeout(() => $("quickPriceInput")?.focus(), 180);
 });
 
 $("quickSaleForm")?.addEventListener("submit", e => {
