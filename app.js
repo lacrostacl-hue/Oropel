@@ -42,6 +42,7 @@ const escapeHTML = v => String(v ?? "").replace(/[&<>"']/g, c => ({
 }[c]));
 const createId = () => (crypto.randomUUID ? crypto.randomUUID() : "id-" + Date.now() + "-" + Math.random().toString(36).slice(2));
 const isoDateLocal = d => new Date(d).toLocaleDateString("sv-SE");
+const isMobileDevice = () => document.body.dataset.device === "celular";
 const isWeightProduct = p =>
   Boolean(p?.byWeight) ||
   String(p?.unit || "").toLowerCase() === "kg" ||
@@ -51,6 +52,8 @@ const scannerModal = new bootstrap.Modal($("scannerModal"));
 const editSaleModal = new bootstrap.Modal($("editSaleModal"));
 const widgetModal = new bootstrap.Modal($("widgetModal"));
 const weightModal = new bootstrap.Modal($("weightModal"));
+const quickSaleModal = new bootstrap.Modal($("quickSaleModal"));
+const quickCreateProductModal = new bootstrap.Modal($("quickCreateProductModal"));
 const mobileReceiptModalEl = $("mobileReceiptModal");
 const mobileReceiptModal = mobileReceiptModalEl ? new bootstrap.Modal(mobileReceiptModalEl) : null;
 const bsToast = new bootstrap.Toast($("toast"), { delay: 3500 });
@@ -127,11 +130,11 @@ const postSheet = payload => SHEETS_API_URL.startsWith("http")
 function renderFamilyTabs() {
   const bar = $("familyTabs");
   if (!bar) return;
-  const extraFamilies = products.map(p => p.category || "Otros").filter(c => !FAMILIES.includes(c));
+  const extraFamilies = products.filter(p => !p.ephemeral).map(p => p.category || "Otros").filter(c => !FAMILIES.includes(c));
   const allFamilies = [...FAMILIES, ...new Set(extraFamilies)];
 
   bar.innerHTML = allFamilies.map(fam => {
-    const count = products.filter(p => (p.category || "Otros") === fam).length;
+    const count = products.filter(p => !p.ephemeral && (p.category || "Otros") === fam).length;
     const isActive = selectedFamily === fam;
     return `
       <button type="button" class="family-card-btn ${isActive ? "active" : ""}" data-fam="${escapeHTML(fam)}">
@@ -160,13 +163,14 @@ function renderProducts() {
   const q = ($("search").value || "").trim().toLowerCase();
   const drawer = $("familyDrawer");
   const wrap = $("products");
-  $("productCount").textContent = products.length;
+  $("productCount").textContent = products.filter(p => !p.ephemeral).length;
 
   const shouldShowDrawer = Boolean(q) || Boolean(selectedFamily);
   if (drawer) drawer.style.display = shouldShowDrawer ? "block" : "none";
   if (!shouldShowDrawer) { wrap.innerHTML = ""; return; }
 
   const filtered = products.filter(p => {
+    if (p.ephemeral) return false;
     const fam = p.category || "Otros";
     const matchFam = q ? true : fam === selectedFamily;
     const matchQ = !q || p.name.toLowerCase().includes(q) || String(p.id).toLowerCase().includes(q) || fam.toLowerCase().includes(q);
@@ -205,7 +209,7 @@ function renderProducts() {
 function renderLowStock() {
   const wrap = $("lowStockList");
   if (!wrap) return;
-  const low = products.filter(p => Number(p.stock || 0) <= 2).sort((a, b) => Number(a.stock || 0) - Number(b.stock || 0));
+  const low = products.filter(p => !p.ephemeral && Number(p.stock || 0) <= 2).sort((a, b) => Number(a.stock || 0) - Number(b.stock || 0));
   if (!low.length) {
     wrap.innerHTML = `<p class="text-muted small mb-0">Todo el catálogo tiene stock mayor a 2.</p>`;
     return;
@@ -229,7 +233,7 @@ function renderLowStock() {
 }
 
 $("copyRestockBtn")?.addEventListener("click", () => {
-  const low = products.filter(p => Number(p.stock || 0) <= 2).sort((a, b) => Number(a.stock || 0) - Number(b.stock || 0));
+  const low = products.filter(p => !p.ephemeral && Number(p.stock || 0) <= 2).sort((a, b) => Number(a.stock || 0) - Number(b.stock || 0));
   if (!low.length) return notify("No hay productos con stock crítico.");
   const text = "*Lista de reposición:*\n" + low.map(p => `• ${p.name} (${isWeightProduct(p) ? Number(p.stock || 0).toFixed(2) + " kg" : Number(p.stock || 0) + " u."})`).join("\n");
   navigator.clipboard?.writeText(text).then(() => notify("Lista copiada para WhatsApp.")).catch(() => notify("No se pudo copiar."));
@@ -337,8 +341,8 @@ function renderCart() {
     if (!p) return;
     const key = it.key || it.id;
     const basePrice = Number(p.price || 0);
-    const hasCustom = it.customPrice !== undefined && Number(it.customPrice) !== basePrice;
-    const unitPrice = hasCustom ? Number(it.customPrice) : basePrice;
+    const hasCustom = !it.ephemeral && it.customPrice !== undefined && Number(it.customPrice) !== basePrice;
+    const unitPrice = it.customPrice !== undefined ? Number(it.customPrice) : basePrice;
     const lineTotal = Math.round(unitPrice * Number(it.qty || 0));
     total += lineTotal;
 
@@ -379,7 +383,7 @@ function renderCart() {
       const qty = Math.floor(Number(val));
       if (Number.isNaN(qty)) return;
       if (qty <= 0) { cart = cart.filter(x => (x.key || x.id) !== key); renderCart(); return; }
-      if (qty > Number(p.stock || 0)) return notify("Stock insuficiente.");
+      if (!it.ephemeral && qty > Number(p.stock || 0)) return notify("Stock insuficiente.");
       it.qty = qty; renderCart();
     });
     row.querySelector("[data-edit-grams]")?.addEventListener("click", () => {
@@ -421,7 +425,7 @@ function addToCart(id) {
   if (!p) return false;
   if (isWeightProduct(p)) { openWeightModal(p); return true; }
   const ex = cart.find(x => x.id === p.id && !x.isWeight);
-  if ((ex ? ex.qty : 0) >= Number(p.stock || 0)) { notify("Stock insuficiente para " + p.name); return false; }
+  if (!p.ephemeral && (ex ? ex.qty : 0) >= Number(p.stock || 0)) { notify("Stock insuficiente para " + p.name); return false; }
   if (ex) ex.qty++;
   else cart.push({ key: p.id, id: p.id, qty: 1 });
   renderCart();
@@ -432,7 +436,7 @@ function changeQty(id, delta) {
   const ex = cart.find(x => x.id === id && !x.isWeight);
   const p = products.find(x => x.id === id);
   if (!ex || !p) return;
-  if (delta > 0 && ex.qty >= Number(p.stock || 0)) return notify("Stock insuficiente.");
+  if (!p.ephemeral && delta > 0 && ex.qty >= Number(p.stock || 0)) return notify("Stock insuficiente.");
   ex.qty += delta;
   if (ex.qty <= 0) cart = cart.filter(x => !(x.id === id && !x.isWeight));
   renderCart();
@@ -559,7 +563,7 @@ function renderTopProducts() {
       <td class="text-end">${w ? `${r.qty.toFixed(2)} kg` : r.qty}</td>
       <td class="text-end">${money(r.revenue)}</td>
       <td class="text-end fw-bold ${r.profit >= 0 ? "text-accent" : "text-danger"}">${money(r.profit)}</td>
-      <td class="text-end"><span class="badge ${badge}">${w ? `${stock.toFixed(2)} kg` : `${stock} u.`}</span></td>
+      <td class="text-end">${prod?.ephemeral ? '<span class="badge text-bg-light border">Rápida</span>' : `<span class="badge ${badge}">${w ? `${stock.toFixed(2)} kg` : `${stock} u.`}</span>`}</td>
     </tr>`;
   }).join("");
 }
@@ -627,8 +631,9 @@ document.querySelectorAll("[data-widget]").forEach(el => {
       title = "Métricas de transacciones";
       body = `<p>Ticket promedio hoy: <strong class="text-indigo">${money(avg)}</strong></p>` + Object.entries(m.byPay).map(([k, v]) => `<div class="d-flex justify-content-between py-1"><span>${escapeHTML(k)}</span><strong>${money(v)}</strong></div>`).join("");
     } else if (type === "stock") {
-      const invValue = products.reduce((a, p) => a + Number(p.stock || 0) * Number(p.price || 0), 0);
-      const zeroStock = products.filter(p => Number(p.stock || 0) <= 0);
+      const realProducts = products.filter(p => !p.ephemeral);
+      const invValue = realProducts.reduce((a, p) => a + Number(p.stock || 0) * Number(p.price || 0), 0);
+      const zeroStock = realProducts.filter(p => Number(p.stock || 0) <= 0);
       title = "Salud del inventario (Excel)";
       body = `<p>Valorización a precio venta: <strong class="text-accent">${money(invValue)}</strong></p><p>Sin stock: <strong class="text-amber">${zeroStock.length}</strong></p>`;
     } else if (type === "split") {
@@ -774,11 +779,12 @@ async function deleteSale(id) {
   const s = salesCache.find(x => x.id === id);
   if (!s) return;
   (s.items || []).forEach(it => {
+    if (it.ephemeral) return;
     const p = products.find(x => x.id === it.id);
     if (p) p.stock = Number(p.stock || 0) + Number(it.qty || 0);
   });
   salesCache = salesCache.filter(x => x.id !== id);
-  await localSet("products", products); await localSet("sales", salesCache);
+  await localSet("products", products.filter(p => !p.ephemeral)); await localSet("sales", salesCache);
   if (authReady) await remove(ref(db, `sales/${id}`));
   await postSheet({ action: "deleteSale", id });
   render(); notify("Venta eliminada.");
@@ -805,16 +811,24 @@ async function confirmSale() {
     const items = cart.map(c => {
       const p = products.find(x => x.id === c.id);
       const unitPrice = c.customPrice !== undefined ? Number(c.customPrice) : Number(p.price);
-      return { id: p.id, name: p.name, qty: Number(c.qty), grams: c.grams || 0, price: unitPrice, costNet: Number(p.costNet || 0), category: p.category || "Otros" };
+      return {
+        id: p.id, name: p.name, qty: Number(c.qty), grams: c.grams || 0,
+        price: unitPrice, costNet: Number(p.costNet || 0), category: p.category || "Otros",
+        ephemeral: Boolean(c.ephemeral || p.ephemeral)
+      };
     });
     const sale = {
       id: createId(), date: new Date().toISOString(), payment: $("payment").value,
       customer: $("payment").value === "Por cobrar" ? $("saleCustomer").value.trim() : "",
       items, total: items.reduce((a, i) => a + Math.round(i.price * i.qty), 0), synced: false
     };
-    items.forEach(i => { const p = products.find(x => x.id === i.id); if (p) p.stock = Math.max(0, Number(p.stock || 0) - Number(i.qty || 0)); });
+    items.forEach(i => {
+      if (i.ephemeral) return;
+      const p = products.find(x => x.id === i.id);
+      if (p) p.stock = Math.max(0, Number(p.stock || 0) - Number(i.qty || 0));
+    });
     salesCache.push(sale);
-    await localSet("sales", salesCache); await localSet("products", products);
+    await localSet("sales", salesCache); await localSet("products", products.filter(p => !p.ephemeral));
     cart = []; $("cashGiven").value = ""; $("saleCustomer").value = "";
     render(); notify("Venta guardada."); await syncPendingSales();
   } finally { confirmingSale = false; $("sellButton").disabled = false; }
@@ -828,7 +842,10 @@ async function syncPendingSales() {
       const res = await runTransaction(ref(db), cur => {
         if (!cur || !cur.products) return cur;
         if (cur.sales?.[sale.id]) return cur;
-        sale.items.forEach(i => { if (cur.products[i.id]) cur.products[i.id].stock = Math.max(0, Number(cur.products[i.id].stock || 0) - Number(i.qty || 0)); });
+        sale.items.forEach(i => {
+          if (i.ephemeral) return;
+          if (cur.products[i.id]) cur.products[i.id].stock = Math.max(0, Number(cur.products[i.id].stock || 0) - Number(i.qty || 0));
+        });
         if (!cur.sales) cur.sales = {};
         cur.sales[sale.id] = { ...sale, synced: true };
         return cur;
@@ -957,19 +974,78 @@ $("closeCashBtn").addEventListener("click", async () => {
   renderCashBox(); notify("Caja cerrada correctamente.");
 });
 
-/* Escáner */
+/* Escáner + Alta rápida si no existe (Celular) */
+$("receiptScanBtn")?.addEventListener("click", () => $("scanButton")?.click());
+
 $("scanButton").addEventListener("click", async () => {
   scannerModal.show(); $("scannerStatus").textContent = "Iniciando cámara...";
   html5Qr = new Html5Qrcode("reader");
   try {
     await html5Qr.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 240, height: 120 } }, code => {
       const clean = String(code).trim(); scannerModal.hide();
-      if (addToCart(clean)) notify(`Agregado: ${clean}`);
-      else { document.querySelector('[data-bs-target="#tab-products"]').click(); $("pId").value = clean; notify(`Código ${clean} nuevo.`); }
+      if (addToCart(clean)) {
+        notify(`Agregado: ${clean}`);
+      } else if (isMobileDevice()) {
+        $("qcCode").value = clean;
+        $("qcName").value = "";
+        $("qcPrice").value = "";
+        $("qcStock").value = "1";
+        $("qcCostNet").value = "0";
+        quickCreateProductModal.show();
+      } else {
+        document.querySelector('[data-bs-target="#tab-products"]').click();
+        $("pId").value = clean;
+        notify(`Código ${clean} nuevo.`);
+      }
     });
   } catch (_) { $("scannerStatus").textContent = "No se pudo abrir la cámara (requiere HTTPS)."; }
 });
 $("scannerModal").addEventListener("hidden.bs.modal", async () => { if (html5Qr) { try { await html5Qr.stop(); } catch (_) {} html5Qr = null; } });
+
+$("quickCreateProductForm")?.addEventListener("submit", async e => {
+  e.preventDefault();
+  const id = $("qcCode").value.trim() || "MAN-" + Date.now();
+  const category = $("qcCategory").value;
+  const costNet = Number($("qcCostNet").value) || 0;
+  const product = {
+    id, name: $("qcName").value.trim(), category,
+    byWeight: category === "Carnes", unit: category === "Carnes" ? "kg" : "u",
+    stock: Number($("qcStock").value) || 0, costNet, costGross: Math.round(costNet * 1.19),
+    price: Number($("qcPrice").value) || 0, source: "Manual-POS"
+  };
+  const idx = products.findIndex(p => p.id === id);
+  if (idx >= 0) products[idx] = { ...products[idx], ...product };
+  else products.push(product);
+  await localSet("products", products.filter(p => !p.ephemeral));
+  if (authReady) await set(ref(db, `products/${id}`), product);
+  await postSheet({ action: "upsertProduct", product });
+  quickCreateProductModal.hide();
+  renderProducts();
+  addToCart(id);
+  notify(`Creado y agregado: ${product.name}`);
+});
+
+/* Venta rápida por precio (Celular) */
+$("quickPriceBtn")?.addEventListener("click", () => {
+  $("quickPriceInput").value = "";
+  $("quickNameInput").value = "";
+  $("quickCatInput").value = "Otros";
+  quickSaleModal.show();
+});
+
+$("quickSaleForm")?.addEventListener("submit", e => {
+  e.preventDefault();
+  const price = Math.max(0, Number($("quickPriceInput").value) || 0);
+  if (!price) return notify("Ingresa un precio válido.");
+  const name = ($("quickNameInput").value || "").trim() || "Venta rápida";
+  const category = $("quickCatInput").value || "Otros";
+  const tempId = "VR-" + Date.now();
+  products.push({ id: tempId, name, category, stock: 999999, price, costNet: 0, source: "QuickSale", ephemeral: true });
+  cart.push({ key: tempId, id: tempId, qty: 1, customPrice: price, ephemeral: true });
+  quickSaleModal.hide();
+  renderCart();
+  notify(`Agregado: ${name} (${money(price)})`);
+});
 
 /* Formulario Producto */
 $("productForm").addEventListener("submit", async e => {
@@ -986,7 +1062,7 @@ $("productForm").addEventListener("submit", async e => {
   const idx = products.findIndex(p => p.id === id);
   if (idx >= 0) products[idx] = { ...products[idx], ...product };
   else products.push(product);
-  await localSet("products", products);
+  await localSet("products", products.filter(p => !p.ephemeral));
   if (authReady) await set(ref(db, `products/${id}`), product);
   await postSheet({ action: "upsertProduct", product });
   e.target.reset(); render(); notify("Producto guardado en POS y Excel.");
@@ -1025,8 +1101,9 @@ async function startFirebase() {
     await signInAnonymously(auth); authReady = true;
     onValue(ref(db, "products"), async snap => {
       if (!snap.exists()) return;
-      products = Object.entries(snap.val()).map(([id, p]) => ({ ...p, id }));
-      await localSet("products", products); cloudReady = true;
+      const ephemeral = products.filter(p => p.ephemeral);
+      products = [...Object.entries(snap.val()).map(([id, p]) => ({ ...p, id })), ...ephemeral];
+      await localSet("products", products.filter(p => !p.ephemeral)); cloudReady = true;
       $("connectionText").textContent = "Conectado"; $("connectionDot").style.background = "#10b981";
       render(); syncPendingSales();
     });
