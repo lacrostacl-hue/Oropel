@@ -326,7 +326,9 @@ function renderCatalogEditor() {
                 <button type="button" class="btn btn-sm btn-outline-dark me-1" data-edit-prod="${escapeHTML(p.id)}" title="Editar">
                   <i class="bi bi-pencil"></i>
                 </button>
-                ${outOfStock ? `<button type="button" class="btn btn-sm btn-outline-danger" data-del-prod="${escapeHTML(p.id)}" title="Eliminar producto sin stock"><i class="bi bi-trash"></i></button>` : ""}
+                <button type="button" class="btn btn-sm btn-outline-danger" data-del-prod="${escapeHTML(p.id)}" title="Eliminar producto">
+                  <i class="bi bi-trash"></i>
+                </button>
               </td>
             </tr>
           `;
