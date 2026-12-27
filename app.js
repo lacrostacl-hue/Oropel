@@ -28,11 +28,13 @@ let cashSessions = [];
 let cart = [];
 let selectedFamily = null;
 let pendingWeightProduct = null;
+let editingProductOriginalId = null;
 let cloudReady = false;
 let authReady = false;
 let syncing = false;
 let confirmingSale = false;
 let scanLocked = false;
+let scanMode = "cart"; // "cart" | "product-code"
 let html5Qr = null;
 let chartCat = null, chartPay = null, chartByDay = null, chartByHour = null;
 
@@ -48,6 +50,10 @@ const isWeightProduct = p =>
   Boolean(p?.byWeight) ||
   String(p?.unit || "").toLowerCase() === "kg" ||
   ["carnes", "carne", "carnicería", "carniceria"].includes(String(p?.category || "").toLowerCase());
+const hasRealBarcode = p => {
+  const id = String(p?.id || "").trim();
+  return Boolean(id) && !id.startsWith("MAN-") && !id.startsWith("VR-");
+};
 
 const scannerModal = new bootstrap.Modal($("scannerModal"));
 const editSaleModal = new bootstrap.Modal($("editSaleModal"));
@@ -179,6 +185,7 @@ function renderFamilyTabs() {
 
 function renderProducts() {
   renderFamilyTabs();
+  renderCatalogEditor();
   renderLowStock();
   const q = ($("search").value || "").trim().toLowerCase();
   const drawer = $("familyDrawer");
@@ -225,6 +232,95 @@ function renderProducts() {
     wrap.appendChild(btn);
   });
 }
+
+function renderCatalogEditor() {
+  const wrap = $("catalogTableWrap");
+  if (!wrap) return;
+  const q = ($("catalogSearch")?.value || "").trim().toLowerCase();
+  const onlyMissing = Boolean($("onlyMissingBarcode")?.checked);
+
+  const list = products
+    .filter(p => !p.ephemeral)
+    .filter(p => {
+      if (onlyMissing && hasRealBarcode(p)) return false;
+      if (!q) return true;
+      return String(p.name || "").toLowerCase().includes(q)
+        || String(p.id || "").toLowerCase().includes(q)
+        || String(p.category || "").toLowerCase().includes(q);
+    })
+    .slice(0, 120);
+
+  if (!list.length) {
+    wrap.innerHTML = `<p class="text-muted small mb-0">No hay productos que coincidan con el filtro.</p>`;
+    return;
+  }
+
+  wrap.innerHTML = `
+    <table class="table table-hover align-middle mb-0 small">
+      <thead>
+        <tr>
+          <th>Código</th><th>Producto</th><th>Familia</th><th class="text-end">Precio</th><th class="text-end">Stock</th><th class="text-end">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${list.map(p => {
+          const missing = !hasRealBarcode(p);
+          return `
+            <tr>
+              <td class="text-nowrap">${missing ? '<span class="badge text-bg-warning text-dark">Sin código</span>' : `<code>${escapeHTML(p.id)}</code>`}</td>
+              <td class="fw-semibold">${escapeHTML(p.name)}</td>
+              <td>${escapeHTML(p.category || "Otros")}</td>
+              <td class="text-end">${money(p.price)}</td>
+              <td class="text-end">${isWeightProduct(p) ? Number(p.stock || 0).toFixed(2) + " kg" : Number(p.stock || 0) + " u."}</td>
+              <td class="text-end text-nowrap">
+                <button type="button" class="btn btn-sm btn-outline-primary me-1" data-scan-prod="${escapeHTML(p.id)}" title="Pistolear código">
+                  <i class="bi bi-upc-scan"></i>
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-dark" data-edit-prod="${escapeHTML(p.id)}" title="Editar">
+                  <i class="bi bi-pencil"></i>
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join("")}
+      </tbody>
+    </table>
+  `;
+
+  wrap.querySelectorAll("[data-edit-prod]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const p = products.find(x => String(x.id) === String(btn.dataset.editProd));
+      if (!p) return;
+      editingProductOriginalId = p.id;
+      $("pId").value = hasRealBarcode(p) ? p.id : "";
+      $("pName").value = p.name || "";
+      $("pCategory").value = FAMILIES.includes(p.category) ? p.category : "Otros";
+      $("pStock").value = Number(p.stock || 0);
+      $("pCostNet").value = Number(p.costNet || 0);
+      $("pPrice").value = Number(p.price || 0);
+      $("productForm").scrollIntoView({ behavior: "smooth", block: "center" });
+      notify(`Editando: ${p.name}`);
+    });
+  });
+
+  wrap.querySelectorAll("[data-scan-prod]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const p = products.find(x => String(x.id) === String(btn.dataset.scanProd));
+      if (!p) return;
+      editingProductOriginalId = p.id;
+      $("pId").value = hasRealBarcode(p) ? p.id : "";
+      $("pName").value = p.name || "";
+      $("pCategory").value = FAMILIES.includes(p.category) ? p.category : "Otros";
+      $("pStock").value = Number(p.stock || 0);
+      $("pCostNet").value = Number(p.costNet || 0);
+      $("pPrice").value = Number(p.price || 0);
+      startScanner("product-code", `Pistolea el código para "${p.name}"...`);
+    });
+  });
+}
+
+$("catalogSearch")?.addEventListener("input", renderCatalogEditor);
+$("onlyMissingBarcode")?.addEventListener("change", renderCatalogEditor);
 
 function renderLowStock() {
   const wrap = $("lowStockList");
@@ -994,13 +1090,16 @@ $("closeCashBtn").addEventListener("click", async () => {
   renderCashBox(); notify("Caja cerrada correctamente.");
 });
 
-/* Escáner + Alta rápida si no existe (Celular) */
-$("receiptScanBtn")?.addEventListener("click", () => $("scanButton")?.click());
-
-$("scanButton").addEventListener("click", async () => {
+/* Escáner unificado (Carrito o Asignar código a producto) */
+async function startScanner(mode = "cart", statusText = "Iniciando cámara...") {
+  scanMode = mode;
   scanLocked = false;
   openModalOverReceipt(scannerModal);
-  $("scannerStatus").textContent = "Iniciando cámara...";
+  $("scannerStatus").textContent = statusText;
+  if (html5Qr) {
+    try { await html5Qr.stop(); } catch (_) {}
+    html5Qr = null;
+  }
   html5Qr = new Html5Qrcode("reader");
   try {
     await html5Qr.start(
@@ -1012,6 +1111,13 @@ $("scanButton").addEventListener("click", async () => {
         const clean = String(code).trim();
         try { await html5Qr?.stop(); } catch (_) {}
         scannerModal.hide();
+
+        if (scanMode === "product-code") {
+          $("pId").value = clean;
+          $("productForm").scrollIntoView({ behavior: "smooth", block: "center" });
+          notify(`Código asignado: ${clean}. Presiona Guardar.`);
+          return;
+        }
 
         if (addToCart(clean)) {
           notify(`Agregado: ${clean}`);
@@ -1032,7 +1138,11 @@ $("scanButton").addEventListener("click", async () => {
   } catch (_) {
     $("scannerStatus").textContent = "No se pudo abrir la cámara (requiere HTTPS).";
   }
-});
+}
+
+$("receiptScanBtn")?.addEventListener("click", () => startScanner("cart"));
+$("scanButton")?.addEventListener("click", () => startScanner("cart"));
+$("pScanCodeBtn")?.addEventListener("click", () => startScanner("product-code", "Apunta al código de barras para asignarlo..."));
 
 $("scannerModal").addEventListener("hidden.bs.modal", async () => {
   if (html5Qr) {
@@ -1087,10 +1197,17 @@ $("quickSaleForm")?.addEventListener("submit", e => {
   notify(`Agregado: ${name} (${money(price)})`);
 });
 
-/* Formulario Producto */
+/* Formulario Producto (alta + edición con cambio de código) */
+$("clearProductFormBtn")?.addEventListener("click", () => {
+  editingProductOriginalId = null;
+  $("productForm").reset();
+  notify("Formulario limpio.");
+});
+
 $("productForm").addEventListener("submit", async e => {
   e.preventDefault();
-  const id = $("pId").value.trim() || "MAN-" + Date.now();
+  const prevId = editingProductOriginalId;
+  const id = $("pId").value.trim() || prevId || ("MAN-" + Date.now());
   const costNet = Number($("pCostNet").value) || 0;
   const category = $("pCategory").value;
   const product = {
@@ -1099,9 +1216,17 @@ $("productForm").addEventListener("submit", async e => {
     stock: Number($("pStock").value) || 0, costNet, costGross: Math.round(costNet * 1.19),
     price: Number($("pPrice").value) || 0, source: "Manual"
   };
-  const idx = products.findIndex(p => p.id === id);
+
+  if (prevId && String(prevId) !== String(id)) {
+    products = products.filter(p => String(p.id) !== String(prevId));
+    if (authReady) await remove(ref(db, `products/${prevId}`));
+  }
+
+  const idx = products.findIndex(p => String(p.id) === String(id));
   if (idx >= 0) products[idx] = { ...products[idx], ...product };
   else products.push(product);
+
+  editingProductOriginalId = null;
   await localSet("products", products.filter(p => !p.ephemeral));
   if (authReady) await set(ref(db, `products/${id}`), product);
   await postSheet({ action: "upsertProduct", product });
