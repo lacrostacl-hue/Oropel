@@ -1,13 +1,13 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
-import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-import { getDatabase, ref, onValue, runTransaction, set, remove } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
+import { initializeApp } from "[https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js](https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js)";
+import { getAuth, signInAnonymously } from "[https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js](https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js)";
+import { getDatabase, ref, onValue, runTransaction, set, remove } from "[https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js](https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js)";
 
-const SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbz8oN5foAd_h_RR6DrSSHbJfZXFn911myzIUXGkStLiJVEOHVkEvLAlQdeuNLGvcyDR/exec";
+const SHEETS_API_URL = "[https://script.google.com/macros/s/AKfycbz8oN5foAd_h_RR6DrSSHbJfZXFn911myzIUXGkStLiJVEOHVkEvLAlQdeuNLGvcyDR/exec](https://script.google.com/macros/s/AKfycbz8oN5foAd_h_RR6DrSSHbJfZXFn911myzIUXGkStLiJVEOHVkEvLAlQdeuNLGvcyDR/exec)";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDIiFreyO7w72cMWK7wZpzZLED4oTYp-Sg",
   authDomain: "ventas-1e437.firebaseapp.com",
-  databaseURL: "https://ventas-1e437-default-rtdb.firebaseio.com/",
+  databaseURL: "[https://ventas-1e437-default-rtdb.firebaseio.com/](https://ventas-1e437-default-rtdb.firebaseio.com/)",
   projectId: "ventas-1e437",
   storageBucket: "ventas-1e437.firebasestorage.app",
   messagingSenderId: "915520937915",
@@ -243,16 +243,38 @@ function renderProducts() {
   });
 }
 
+async function deleteProductCatalog(id) {
+  const prod = products.find(p => String(p.id) === String(id));
+  if (!prod) return;
+  const ok = confirm(`¿Eliminar "${prod.name}" (${prod.id}) del catálogo? Esta acción lo quitará de la app, Firebase y Excel.`);
+  if (!ok) return;
+
+  products = products.filter(p => String(p.id) !== String(id));
+  cart = cart.filter(c => String(c.id) !== String(id));
+  if (String(editingProductOriginalId) === String(id)) {
+    editingProductOriginalId = null;
+    $("productForm")?.reset();
+  }
+
+  await localSet("products", products.filter(p => !p.ephemeral));
+  if (authReady) await remove(ref(db, `products/${id}`));
+  await postSheet({ action: "deleteProduct", id });
+  render();
+  notify(`Eliminado: ${prod.name}`);
+}
+
 function renderCatalogEditor() {
   const wrap = $("catalogTableWrap");
   if (!wrap) return;
   const q = ($("catalogSearch")?.value || "").trim().toLowerCase();
   const onlyMissing = Boolean($("onlyMissingBarcode")?.checked);
+  const onlyOut = Boolean($("onlyOutOfStock")?.checked);
 
   const list = products
     .filter(p => !p.ephemeral)
     .filter(p => {
       if (onlyMissing && hasRealBarcode(p)) return false;
+      if (onlyOut && Number(p.stock || 0) > 0) return false;
       if (!q) return true;
       return String(p.name || "").toLowerCase().includes(q)
         || String(p.id || "").toLowerCase().includes(q)
@@ -282,6 +304,8 @@ function renderCatalogEditor() {
       <tbody>
         ${list.map(p => {
           const missing = !hasRealBarcode(p);
+          const stockNum = Number(p.stock || 0);
+          const outOfStock = stockNum <= 0;
           const costNet = Number(p.costNet ?? p.cost ?? 0);
           const margin = getProductMargin(p);
           const marginClass = margin.amount < 0 ? "text-danger" : margin.pct < 15 ? "text-warning" : "text-success";
@@ -291,7 +315,7 @@ function renderCatalogEditor() {
               <td class="text-nowrap">${missing ? '<span class="badge text-bg-warning text-dark">Sin código</span>' : `<code>${escapeHTML(p.id)}</code>`}</td>
               <td class="fw-semibold">${escapeHTML(p.name)}</td>
               <td>${escapeHTML(p.category || "Otros")}</td>
-              <td class="text-end text-nowrap">${isWeightProduct(p) ? Number(p.stock || 0).toFixed(2) + " kg" : Number(p.stock || 0) + " u."}</td>
+              <td class="text-end text-nowrap">${outOfStock ? '<span class="badge text-bg-danger">Sin stock</span>' : (isWeightProduct(p) ? stockNum.toFixed(2) + " kg" : stockNum + " u.")}</td>
               <td class="text-end text-muted text-nowrap">${money(costNet)}</td>
               <td class="text-end fw-bold text-accent text-nowrap">${money(p.price)}${unitSuffix}</td>
               <td class="text-end text-nowrap"><span class="fw-bold ${marginClass}">${money(margin.amount)}</span> <small class="text-muted">(${margin.pct}%)</small></td>
@@ -299,9 +323,10 @@ function renderCatalogEditor() {
                 <button type="button" class="btn btn-sm btn-outline-primary me-1" data-scan-prod="${escapeHTML(p.id)}" title="Pistolear código">
                   <i class="bi bi-upc-scan"></i>
                 </button>
-                <button type="button" class="btn btn-sm btn-outline-dark" data-edit-prod="${escapeHTML(p.id)}" title="Editar">
+                <button type="button" class="btn btn-sm btn-outline-dark me-1" data-edit-prod="${escapeHTML(p.id)}" title="Editar">
                   <i class="bi bi-pencil"></i>
                 </button>
+                ${outOfStock ? `<button type="button" class="btn btn-sm btn-outline-danger" data-del-prod="${escapeHTML(p.id)}" title="Eliminar producto sin stock"><i class="bi bi-trash"></i></button>` : ""}
               </td>
             </tr>
           `;
@@ -340,10 +365,15 @@ function renderCatalogEditor() {
       startScanner("product-code", `Pistolea el código para "${p.name}"...`);
     });
   });
+
+  wrap.querySelectorAll("[data-del-prod]").forEach(btn => {
+    btn.addEventListener("click", () => deleteProductCatalog(btn.dataset.delProd));
+  });
 }
 
 $("catalogSearch")?.addEventListener("input", renderCatalogEditor);
 $("onlyMissingBarcode")?.addEventListener("change", renderCatalogEditor);
+$("onlyOutOfStock")?.addEventListener("change", renderCatalogEditor);
 
 function renderLowStock() {
   const wrap = $("lowStockList");
