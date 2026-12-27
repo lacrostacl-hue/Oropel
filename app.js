@@ -41,6 +41,7 @@ const escapeHTML = v => String(v ?? "").replace(/[&<>"']/g, c => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
 }[c]));
 const createId = () => (crypto.randomUUID ? crypto.randomUUID() : "id-" + Date.now() + "-" + Math.random().toString(36).slice(2));
+const isoDateLocal = d => new Date(d).toLocaleDateString("sv-SE");
 const isWeightProduct = p =>
   Boolean(p?.byWeight) ||
   String(p?.unit || "").toLowerCase() === "kg" ||
@@ -135,11 +136,11 @@ function renderFamilyTabs() {
     return `
       <button type="button" class="family-card-btn ${isActive ? "active" : ""}" data-fam="${escapeHTML(fam)}">
         <div class="d-flex justify-content-between align-items-center mb-2">
-          <i class="bi ${isActive ? "bi-folder2-open text-accent" : "bi-folder text-info"} fs-4"></i>
-          <span class="badge text-bg-dark border border-secondary-subtle">${count}</span>
+          <i class="bi ${isActive ? "bi-folder2-open text-accent" : "bi-folder text-indigo"} fs-4"></i>
+          <span class="badge rounded-pill badge-soft-indigo">${count}</span>
         </div>
         <div class="fw-bold">${escapeHTML(fam)}</div>
-        <small class="text-secondary">${isActive ? "Desplegado" : "Tocar para ver"}</small>
+        <small class="text-muted">${isActive ? "Desplegado" : "Tocar para ver"}</small>
       </button>
     `;
   }).join("");
@@ -175,7 +176,7 @@ function renderProducts() {
   if ($("activeFamilyTitle")) $("activeFamilyTitle").textContent = q ? `Resultados para "${$("search").value.trim()}"` : selectedFamily;
   if ($("activeFamilyCount")) $("activeFamilyCount").textContent = `${filtered.length} productos`;
 
-  wrap.innerHTML = filtered.length ? "" : `<p class="text-secondary small mb-0">No hay productos en esta selección.</p>`;
+  wrap.innerHTML = filtered.length ? "" : `<p class="text-muted small mb-0">No hay productos en esta selección.</p>`;
 
   filtered.forEach(p => {
     const weightItem = isWeightProduct(p);
@@ -186,12 +187,12 @@ function renderProducts() {
     btn.disabled = stockNum <= 0;
     btn.innerHTML = `
       <div class="d-flex justify-content-between gap-1 mb-1">
-        <span class="badge text-bg-dark border border-secondary-subtle">${escapeHTML(p.category || "Otros")}</span>
-        <small class="text-secondary">${weightItem ? `${stockNum.toFixed(2)} kg` : `${stockNum} u.`}</small>
+        <span class="badge rounded-pill badge-soft-emerald">${escapeHTML(p.category || "Otros")}</span>
+        <small class="text-muted">${weightItem ? `${stockNum.toFixed(2)} kg` : `${stockNum} u.`}</small>
       </div>
       <div class="fw-semibold small text-truncate" title="${escapeHTML(p.name)}">${escapeHTML(p.name)}</div>
-      <div class="price mt-2">${money(p.price)}<small class="text-secondary fw-normal">${weightItem ? " / kg" : ""}</small></div>
-      <small class="text-secondary d-block text-truncate">${escapeHTML(p.id)}</small>
+      <div class="price mt-2">${money(p.price)}<small class="text-muted fw-normal">${weightItem ? " / kg" : ""}</small></div>
+      <small class="text-muted d-block text-truncate">${escapeHTML(p.id)}</small>
     `;
     btn.addEventListener("click", () => {
       if (weightItem) openWeightModal(p);
@@ -206,11 +207,11 @@ function renderLowStock() {
   if (!wrap) return;
   const low = products.filter(p => Number(p.stock || 0) <= 2).sort((a, b) => Number(a.stock || 0) - Number(b.stock || 0));
   if (!low.length) {
-    wrap.innerHTML = `<p class="text-secondary small mb-0">Todo el catálogo tiene stock mayor a 2.</p>`;
+    wrap.innerHTML = `<p class="text-muted small mb-0">Todo el catálogo tiene stock mayor a 2.</p>`;
     return;
   }
   wrap.innerHTML = `
-    <table class="table table-dark table-hover align-middle mb-0 small">
+    <table class="table table-hover align-middle mb-0 small">
       <thead><tr><th>Producto</th><th>Familia</th><th class="text-end">Stock</th></tr></thead>
       <tbody>
         ${low.map(p => {
@@ -278,26 +279,19 @@ $("confirmWeightBtn")?.addEventListener("click", () => {
   if (currentKg + kg > stockKg + 0.0001) return notify(`Stock insuficiente para ${pendingWeightProduct.name}.`);
 
   const totalPrice = Math.round(kg * Number(pendingWeightProduct.price || 0));
-  cart.push({
-    key: createId(),
-    id: pendingWeightProduct.id,
-    qty: kg,
-    grams,
-    isWeight: true,
-    customPrice: totalPrice / kg
-  });
+  cart.push({ key: createId(), id: pendingWeightProduct.id, qty: kg, grams, isWeight: true, customPrice: totalPrice / kg });
   weightModal.hide();
   pendingWeightProduct = null;
   renderCart();
 });
 
-/* Boleta & Vuelto */
+/* Boleta editable y eliminable antes de pagar */
 function getCartTotal() {
   return cart.reduce((sum, it) => {
     const p = products.find(x => x.id === it.id);
     if (!p) return sum;
     const unitPrice = it.customPrice !== undefined ? Number(it.customPrice) : Number(p.price);
-    return sum + unitPrice * Number(it.qty || 0);
+    return sum + Math.round(unitPrice * Number(it.qty || 0));
   }, 0);
 }
 
@@ -313,7 +307,7 @@ function updateCashChange() {
   const given = Number($("cashGiven").value) || 0;
   if (!given) {
     $("cashChangeOut").textContent = "$0";
-    $("cashChangeOut").className = "fs-5 text-warning";
+    $("cashChangeOut").className = "fs-5 text-indigo";
     return;
   }
   const diff = given - total;
@@ -324,7 +318,7 @@ function updateCashChange() {
 function renderCart() {
   const wrap = $("cartItems");
   if (!cart.length) {
-    wrap.innerHTML = `<p class="text-secondary text-center py-4 mb-0">Agrega o pistolea productos para comenzar.</p>`;
+    wrap.innerHTML = `<p class="text-muted text-center py-4 mb-0">Agrega o pistolea productos para comenzar.</p>`;
     $("cartTotal").textContent = "$0"; $("cartNet").textContent = "$0"; $("cartIva").textContent = "$0";
     $("receiptCount").textContent = "0 ítems";
     $("mobileBarItems").textContent = selectedFamily ? `0 ítems · ${selectedFamily}` : "0 ítems";
@@ -342,39 +336,71 @@ function renderCart() {
     const p = products.find(x => x.id === it.id);
     if (!p) return;
     const key = it.key || it.id;
-    const unitPrice = it.customPrice !== undefined ? Number(it.customPrice) : Number(p.price);
+    const basePrice = Number(p.price || 0);
+    const hasCustom = it.customPrice !== undefined && Number(it.customPrice) !== basePrice;
+    const unitPrice = hasCustom ? Number(it.customPrice) : basePrice;
     const lineTotal = Math.round(unitPrice * Number(it.qty || 0));
     total += lineTotal;
 
     const row = document.createElement("div");
-    row.className = "d-flex justify-content-between align-items-center py-2 border-bottom border-secondary-subtle";
+    row.className = "d-flex justify-content-between align-items-center py-2 border-bottom gap-2";
     const label = it.isWeight ? `${p.name} (${it.grams} g)` : p.name;
     const qtyText = it.isWeight ? `${Number(it.qty).toFixed(3)} kg` : `${it.qty}`;
 
     row.innerHTML = `
-      <div class="me-2 overflow-hidden">
+      <div class="me-1 overflow-hidden flex-grow-1">
         <div class="fw-semibold small text-truncate">${escapeHTML(label)}</div>
-        <small class="text-secondary">
-          <span class="cart-price-btn text-info" data-edit-price="${escapeHTML(key)}" title="Cambiar precio solo en esta venta">${money(unitPrice)}</span>${it.isWeight ? "/kg" : " c/u"} · <strong>${money(lineTotal)}</strong>
+        <small class="text-muted d-flex flex-wrap align-items-center gap-1">
+          <span class="cart-price-btn ${hasCustom ? "text-amber" : "text-indigo"}" data-edit-price="${escapeHTML(key)}" title="Editar precio solo en esta boleta">${money(unitPrice)}</span>${it.isWeight ? "/kg" : " c/u"}
+          ${hasCustom ? `<button type="button" class="btn btn-link btn-sm p-0 text-secondary" data-reset-price="${escapeHTML(key)}" title="Restaurar precio original">↺</button>` : ""}
+          <span>· <strong>${money(lineTotal)}</strong></span>
         </small>
       </div>
-      <div class="btn-group btn-group-sm">
+      <div class="d-flex align-items-center gap-1 flex-shrink-0">
         ${it.isWeight
-          ? `<button class="btn btn-outline-danger" data-rm="${escapeHTML(key)}" title="Quitar">✕</button>`
-          : `<button class="btn btn-outline-secondary" data-d="-1">−</button>
-             <button class="btn btn-dark disabled" style="min-width:34px;">${qtyText}</button>
-             <button class="btn btn-outline-secondary" data-d="1">+</button>`
+          ? `<button type="button" class="btn btn-sm btn-outline-primary" data-edit-grams="${escapeHTML(key)}" title="Editar gramos">${it.grams}g</button>`
+          : `<div class="btn-group btn-group-sm">
+               <button type="button" class="btn btn-outline-secondary" data-d="-1">−</button>
+               <button type="button" class="btn btn-light border" data-edit-qty="${escapeHTML(key)}" style="min-width:34px;" title="Escribir cantidad">${qtyText}</button>
+               <button type="button" class="btn btn-outline-secondary" data-d="1">+</button>
+             </div>`
         }
+        <button type="button" class="btn btn-sm btn-outline-danger" data-rm="${escapeHTML(key)}" title="Eliminar ítem de la boleta">
+          <i class="bi bi-trash"></i>
+        </button>
       </div>
     `;
+
     row.querySelector('[data-d="-1"]')?.addEventListener("click", () => changeQty(p.id, -1));
     row.querySelector('[data-d="1"]')?.addEventListener("click", () => changeQty(p.id, 1));
-    row.querySelector("[data-rm]")?.addEventListener("click", () => { cart = cart.filter(x => (x.key || x.id) !== key); renderCart(); });
+    row.querySelector("[data-edit-qty]")?.addEventListener("click", () => {
+      const val = prompt(`Cantidad para "${p.name}" (Stock: ${Number(p.stock || 0)}):`, it.qty);
+      if (val === null) return;
+      const qty = Math.floor(Number(val));
+      if (Number.isNaN(qty)) return;
+      if (qty <= 0) { cart = cart.filter(x => (x.key || x.id) !== key); renderCart(); return; }
+      if (qty > Number(p.stock || 0)) return notify("Stock insuficiente.");
+      it.qty = qty; renderCart();
+    });
+    row.querySelector("[data-edit-grams]")?.addEventListener("click", () => {
+      const val = prompt(`Gramos para "${p.name}":`, it.grams);
+      if (val === null) return;
+      const grams = Math.round(Number(val));
+      if (Number.isNaN(grams) || grams <= 0) return notify("Ingresa gramos válidos.");
+      const kg = grams / 1000;
+      const otherKg = cart.filter(x => x.id === p.id && (x.key || x.id) !== key).reduce((a, x) => a + Number(x.qty || 0), 0);
+      if (otherKg + kg > Number(p.stock || 0) + 0.0001) return notify("Stock insuficiente.");
+      it.grams = grams; it.qty = kg; it.customPrice = Math.round(kg * basePrice) / kg; renderCart();
+    });
     row.querySelector("[data-edit-price]")?.addEventListener("click", () => {
       const val = prompt(`Precio especial para "${p.name}" en esta boleta:`, Math.round(unitPrice));
       if (val === null) return;
       const num = Math.max(0, Number(val));
       if (!Number.isNaN(num)) { it.customPrice = num; renderCart(); }
+    });
+    row.querySelector("[data-reset-price]")?.addEventListener("click", () => { delete it.customPrice; renderCart(); });
+    row.querySelector("[data-rm]")?.addEventListener("click", () => {
+      cart = cart.filter(x => (x.key || x.id) !== key); renderCart(); notify(`Quitado: ${p.name}`);
     });
     wrap.appendChild(row);
   });
@@ -443,8 +469,8 @@ $("printCurrentBtn")?.addEventListener("click", () => {
 
 /* Finanzas, Gastos & Gráficos */
 function computeMetrics() {
-  const today = new Date().toLocaleDateString("sv-SE");
-  const todaySales = salesCache.filter(s => String(s.date || "").slice(0, 10) === today);
+  const today = isoDateLocal(Date.now());
+  const todaySales = salesCache.filter(s => isoDateLocal(s.date || "") === today);
   const todayTotal = todaySales.reduce((a, s) => a + Number(s.total || 0), 0);
 
   let salesGross = 0, costNet = 0;
@@ -457,7 +483,7 @@ function computeMetrics() {
     byPay[s.payment || "Otro"] = (byPay[s.payment || "Otro"] || 0) + t;
     const dt = new Date(s.date || "");
     if (!Number.isNaN(dt.getTime())) {
-      const dayKey = dt.toLocaleDateString("sv-SE").slice(5);
+      const dayKey = isoDateLocal(dt).slice(5);
       byDay[dayKey] = (byDay[dayKey] || 0) + t;
       byHour[dt.getHours()] += t;
     }
@@ -520,10 +546,7 @@ function renderTopProducts() {
 
   const orderBy = $("topOrderBy")?.value || "profit";
   const rows = Array.from(stats.values()).sort((a, b) => (b[orderBy] - a[orderBy]) || (b.qty - a.qty)).slice(0, 10);
-  if (!rows.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="text-center text-secondary py-3">Aún no hay ventas registradas.</td></tr>`;
-    return;
-  }
+  if (!rows.length) { tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3">Aún no hay ventas registradas.</td></tr>`; return; }
 
   tbody.innerHTML = rows.map((r, i) => {
     const prod = products.find(p => String(p.id) === r.id);
@@ -531,7 +554,7 @@ function renderTopProducts() {
     const stock = Number(prod?.stock ?? 0);
     const badge = stock <= 0 ? "text-bg-danger" : stock <= 2 ? "text-bg-warning text-dark" : "text-bg-success";
     return `<tr>
-      <td class="text-secondary">${i + 1}</td>
+      <td class="text-muted">${i + 1}</td>
       <td class="fw-semibold">${escapeHTML(r.name)}</td>
       <td class="text-end">${w ? `${r.qty.toFixed(2)} kg` : r.qty}</td>
       <td class="text-end">${money(r.revenue)}</td>
@@ -564,7 +587,7 @@ function renderFinance() {
   const catLabels = Object.keys(m.byCat);
   chartCat = new Chart($("chartCategory"), {
     type: "doughnut",
-    data: { labels: catLabels, datasets: [{ data: Object.values(m.byCat), backgroundColor: ["#f87171", "#4ade80", "#38bdf8", "#fbbf24", "#a78bfa", "#fb923c"] }] },
+    data: { labels: catLabels, datasets: [{ data: Object.values(m.byCat), backgroundColor: ["#f43f5e", "#10b981", "#4f46e5", "#f59e0b", "#8b5cf6", "#06b6d4"] }] },
     options: {
       ...baseOpts, cutout: "62%",
       onClick: (_, els) => {
@@ -575,15 +598,15 @@ function renderFinance() {
       }
     }
   });
-  chartPay = new Chart($("chartPayment"), { type: "bar", data: { labels: Object.keys(m.byPay), datasets: [{ data: Object.values(m.byPay), backgroundColor: "#4ade80", borderRadius: 6 }] }, options: baseOpts });
+  chartPay = new Chart($("chartPayment"), { type: "bar", data: { labels: Object.keys(m.byPay), datasets: [{ data: Object.values(m.byPay), backgroundColor: "#10b981", borderRadius: 6 }] }, options: baseOpts });
   const dayEntries = Object.entries(m.byDay).sort((a, b) => a[0].localeCompare(b[0])).slice(-7);
-  chartByDay = new Chart($("chartByDay"), { type: "line", data: { labels: dayEntries.map(e => e[0]), datasets: [{ data: dayEntries.map(e => e[1]), borderColor: "#38bdf8", backgroundColor: "rgba(56, 189, 248, 0.18)", fill: true, tension: 0.35, pointRadius: 3 }] }, options: baseOpts });
+  chartByDay = new Chart($("chartByDay"), { type: "line", data: { labels: dayEntries.map(e => e[0]), datasets: [{ data: dayEntries.map(e => e[1]), borderColor: "#4f46e5", backgroundColor: "rgba(79, 70, 229, 0.16)", fill: true, tension: 0.35, pointRadius: 3 }] }, options: baseOpts });
   const activeHours = m.byHour.map((v, h) => ({ h, v })).filter(x => x.v > 0);
   chartByHour = new Chart($("chartByHour"), {
     type: "bar",
     data: {
       labels: (activeHours.length ? activeHours : [{ h: 9, v: 0 }, { h: 14, v: 0 }, { h: 20, v: 0 }]).map(x => `${String(x.h).padStart(2, "0")}h`),
-      datasets: [{ data: (activeHours.length ? activeHours : [{ v: 0 }, { v: 0 }, { v: 0 }]).map(x => x.v), backgroundColor: "#fbbf24", borderRadius: 5 }]
+      datasets: [{ data: (activeHours.length ? activeHours : [{ v: 0 }, { v: 0 }, { v: 0 }]).map(x => x.v), backgroundColor: "#f59e0b", borderRadius: 5 }]
     },
     options: baseOpts
   });
@@ -597,23 +620,23 @@ document.querySelectorAll("[data-widget]").forEach(el => {
     let title = "Detalle", body = "";
     if (type === "today") {
       title = "Desglose de ventas de hoy";
-      body = `<p class="text-secondary">Total hoy: <strong class="text-accent">${money(m.todayTotal)}</strong> en ${m.todaySales.length} boletas.</p>` +
-        `<ul class="list-group list-group-flush">${m.todaySales.map(s => `<li class="list-group-item bg-transparent text-light d-flex justify-content-between"><span>${escapeHTML(s.payment)} · ${new Date(s.date).toLocaleTimeString("es-CL")}</span><strong>${money(s.total)}</strong></li>`).join("") || "<li class='list-group-item bg-transparent text-secondary'>Sin ventas hoy.</li>"}</ul>`;
+      body = `<p class="text-muted">Total hoy: <strong class="text-accent">${money(m.todayTotal)}</strong> en ${m.todaySales.length} boletas.</p>` +
+        `<ul class="list-group list-group-flush">${m.todaySales.map(s => `<li class="list-group-item d-flex justify-content-between"><span>${escapeHTML(s.payment)} · ${new Date(s.date).toLocaleTimeString("es-CL")}</span><strong>${money(s.total)}</strong></li>`).join("") || "<li class='list-group-item text-muted'>Sin ventas hoy.</li>"}</ul>`;
     } else if (type === "tx") {
       const avg = m.todaySales.length ? m.todayTotal / m.todaySales.length : 0;
       title = "Métricas de transacciones";
-      body = `<p>Ticket promedio hoy: <strong class="text-info">${money(avg)}</strong></p>` + Object.entries(m.byPay).map(([k, v]) => `<div class="d-flex justify-content-between py-1"><span>${escapeHTML(k)}</span><strong>${money(v)}</strong></div>`).join("");
+      body = `<p>Ticket promedio hoy: <strong class="text-indigo">${money(avg)}</strong></p>` + Object.entries(m.byPay).map(([k, v]) => `<div class="d-flex justify-content-between py-1"><span>${escapeHTML(k)}</span><strong>${money(v)}</strong></div>`).join("");
     } else if (type === "stock") {
       const invValue = products.reduce((a, p) => a + Number(p.stock || 0) * Number(p.price || 0), 0);
       const zeroStock = products.filter(p => Number(p.stock || 0) <= 0);
       title = "Salud del inventario (Excel)";
-      body = `<p>Valorización a precio venta: <strong class="text-accent">${money(invValue)}</strong></p><p>Sin stock: <strong class="text-warning">${zeroStock.length}</strong></p>`;
+      body = `<p>Valorización a precio venta: <strong class="text-accent">${money(invValue)}</strong></p><p>Sin stock: <strong class="text-amber">${zeroStock.length}</strong></p>`;
     } else if (type === "split") {
       title = "Distribución disponible 60 / 20 / 20";
-      body = `<div class="vstack gap-2"><div class="d-flex justify-content-between"><span>60% Utilidad Neta</span><strong class="text-accent">${money(m.dist60)}</strong></div><div class="d-flex justify-content-between"><span>20% Agua y Luz</span><strong class="text-info">${money(m.dist20a)}</strong></div><div class="d-flex justify-content-between"><span>20% Petróleo</span><strong class="text-warning">${money(m.dist20b)}</strong></div></div>`;
+      body = `<div class="vstack gap-2"><div class="d-flex justify-content-between"><span>60% Utilidad Neta</span><strong class="text-accent">${money(m.dist60)}</strong></div><div class="d-flex justify-content-between"><span>20% Agua y Luz</span><strong class="text-indigo">${money(m.dist20a)}</strong></div><div class="d-flex justify-content-between"><span>20% Petróleo</span><strong class="text-amber">${money(m.dist20b)}</strong></div></div>`;
     } else if (type === "f29") {
       title = "Resumen F29 Estimado";
-      body = `<div class="vstack gap-2"><div class="d-flex justify-content-between"><span>IVA Débito</span><strong>${money(m.ivaSale)}</strong></div><div class="d-flex justify-content-between"><span>IVA Crédito</span><strong>${money(m.ivaBuy)}</strong></div><div class="d-flex justify-content-between"><span>Gastos Caja</span><strong class="text-danger">${money(m.totalExpenses)}</strong></div><hr><div class="d-flex justify-content-between fs-5"><span>F29 Estimado</span><strong class="text-warning">${money(m.f29)}</strong></div></div>`;
+      body = `<div class="vstack gap-2"><div class="d-flex justify-content-between"><span>IVA Débito</span><strong>${money(m.ivaSale)}</strong></div><div class="d-flex justify-content-between"><span>IVA Crédito</span><strong>${money(m.ivaBuy)}</strong></div><div class="d-flex justify-content-between"><span>Gastos Caja</span><strong class="text-danger">${money(m.totalExpenses)}</strong></div><hr><div class="d-flex justify-content-between fs-5"><span>F29 Estimado</span><strong class="text-amber">${money(m.f29)}</strong></div></div>`;
     }
     $("widgetModalTitle").textContent = title;
     $("widgetModalBody").innerHTML = body;
@@ -621,27 +644,56 @@ document.querySelectorAll("[data-widget]").forEach(el => {
   });
 });
 
-/* Historial */
+/* Historial + Filtro por Fecha */
+function getFilteredSales() {
+  const from = $("histDateFrom")?.value || "";
+  const to = $("histDateTo")?.value || "";
+  return salesCache
+    .filter(s => {
+      const d = isoDateLocal(s.date || "");
+      if (from && d < from) return false;
+      if (to && d > to) return false;
+      return true;
+    })
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+}
+
 function renderHistory() {
   const tbody = $("salesHistory");
   tbody.innerHTML = "";
   $("receivableBadge").textContent = `${salesCache.filter(s => s.payment === "Por cobrar").length} por cobrar`;
+  $("pendingCount").textContent = `${salesCache.filter(s => !s.synced).length} pendientes`;
 
-  salesCache.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).forEach(s => {
+  const list = getFilteredSales();
+  const totalFiltered = list.reduce((a, s) => a + Number(s.total || 0), 0);
+  if ($("historySummary")) {
+    const from = $("histDateFrom")?.value || "";
+    const to = $("histDateTo")?.value || "";
+    const rangeLabel = (from || to) ? `Filtro ${from || "inicio"} → ${to || "hoy"}` : "Todas las ventas";
+    $("historySummary").textContent = `${rangeLabel} · ${list.length} ventas · Total: ${money(totalFiltered)}`;
+  }
+
+  if (!list.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-4">No hay ventas en el rango seleccionado.</td></tr>`;
+    renderFinance(); renderCashBox();
+    return;
+  }
+
+  list.forEach(s => {
     const tr = document.createElement("tr");
     const detail = (s.items || []).map(it => it.grams ? `${it.name} (${it.grams} g)` : `${it.name} × ${it.qty}`).join(", ") + (s.customer ? ` (${s.customer})` : "");
-    const payBadge = s.payment === "Por cobrar" ? "text-bg-danger" : "text-bg-dark border border-secondary-subtle";
+    const payBadge = s.payment === "Por cobrar" ? "text-bg-danger" : "badge-soft-indigo";
     tr.innerHTML = `
-      <td class="small">${new Date(s.date).toLocaleString("es-CL")}</td>
+      <td class="small text-nowrap">${new Date(s.date).toLocaleString("es-CL")}</td>
       <td class="small">${escapeHTML(detail)}</td>
       <td><span class="badge ${payBadge}">${escapeHTML(s.payment)}</span></td>
-      <td class="fw-bold text-accent">${money(s.total)}</td>
-      <td><span class="badge ${s.synced ? "text-bg-success" : "text-bg-warning"}">${s.synced ? "Sincronizada" : "Pendiente"}</span></td>
+      <td class="fw-bold text-accent text-nowrap">${money(s.total)}</td>
+      <td><span class="badge ${s.synced ? "text-bg-success" : "text-bg-warning text-dark"}">${s.synced ? "Sincronizada" : "Pendiente"}</span></td>
       <td class="text-nowrap">
         ${s.payment === "Por cobrar" ? `<button class="btn btn-sm btn-outline-success me-1" data-paid="${escapeHTML(s.id)}" title="Marcar pagado"><i class="bi bi-check-lg"></i></button>` : ""}
-        <button class="btn btn-sm btn-outline-info me-1" data-print="${escapeHTML(s.id)}" title="Reimprimir"><i class="bi bi-printer"></i></button>
-        <button class="btn btn-sm btn-outline-light me-1" data-edit="${escapeHTML(s.id)}"><i class="bi bi-pencil"></i></button>
-        <button class="btn btn-sm btn-outline-danger" data-del="${escapeHTML(s.id)}"><i class="bi bi-trash"></i></button>
+        <button class="btn btn-sm btn-outline-primary me-1" data-print="${escapeHTML(s.id)}" title="Reimprimir"><i class="bi bi-printer"></i></button>
+        <button class="btn btn-sm btn-outline-dark me-1" data-edit="${escapeHTML(s.id)}" title="Editar"><i class="bi bi-pencil"></i></button>
+        <button class="btn btn-sm btn-outline-danger" data-del="${escapeHTML(s.id)}" title="Eliminar"><i class="bi bi-trash"></i></button>
       </td>
     `;
     tr.querySelector("[data-paid]")?.addEventListener("click", async () => {
@@ -649,18 +701,38 @@ function renderHistory() {
       await localSet("sales", salesCache);
       if (authReady) await set(ref(db, `sales/${s.id}`), s);
       await postSheet({ action: "upsertSale", sale: s });
-      renderHistory();
-      notify("Venta marcada como pagada (Transferencia).");
+      renderHistory(); notify("Venta marcada como pagada (Transferencia).");
     });
     tr.querySelector("[data-print]").addEventListener("click", () => printReceiptData(s));
     tr.querySelector("[data-edit]").addEventListener("click", () => openEditSale(s.id));
     tr.querySelector("[data-del]").addEventListener("click", () => deleteSale(s.id));
     tbody.appendChild(tr);
   });
-  $("pendingCount").textContent = `${salesCache.filter(s => !s.synced).length} pendientes`;
-  renderFinance();
-  renderCashBox();
+  renderFinance(); renderCashBox();
 }
+
+$("histDateFrom")?.addEventListener("change", renderHistory);
+$("histDateTo")?.addEventListener("change", renderHistory);
+document.querySelectorAll("[data-range]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const r = btn.dataset.range;
+    const now = new Date();
+    const today = isoDateLocal(now);
+    if (r === "today") { $("histDateFrom").value = today; $("histDateTo").value = today; }
+    else if (r === "yesterday") {
+      const y = new Date(now.getTime() - 86400000);
+      $("histDateFrom").value = isoDateLocal(y); $("histDateTo").value = isoDateLocal(y);
+    } else if (r === "7d") {
+      const past = new Date(now.getTime() - 6 * 86400000);
+      $("histDateFrom").value = isoDateLocal(past); $("histDateTo").value = today;
+    }
+    renderHistory();
+  });
+});
+$("clearHistoryFilterBtn")?.addEventListener("click", () => {
+  $("histDateFrom").value = ""; $("histDateTo").value = "";
+  renderHistory();
+});
 
 function openEditSale(id) {
   const s = salesCache.find(x => x.id === id);
@@ -671,8 +743,8 @@ function openEditSale(id) {
   wrap.innerHTML = "";
   (s.items || []).forEach((it, idx) => {
     const row = document.createElement("div");
-    row.className = "d-flex justify-content-between align-items-center bg-dark p-2 rounded border border-secondary-subtle";
-    row.innerHTML = `<div class="small"><strong>${escapeHTML(it.name)}</strong><div class="text-secondary">${money(it.price)}</div></div><input type="number" min="0" step="${it.grams ? "0.05" : "1"}" value="${it.qty}" data-idx="${idx}" class="form-control form-control-sm" style="width:86px;">`;
+    row.className = "d-flex justify-content-between align-items-center bg-light p-2 rounded border";
+    row.innerHTML = `<div class="small"><strong>${escapeHTML(it.name)}</strong><div class="text-muted">${money(it.price)}</div></div><input type="number" min="0" step="${it.grams ? "0.05" : "1"}" value="${it.qty}" data-idx="${idx}" class="form-control form-control-sm bg-white" style="width:86px;">`;
     wrap.appendChild(row);
   });
   editSaleModal.show();
@@ -690,13 +762,11 @@ $("saveEditSale").addEventListener("click", async () => {
     if (qty > 0) items.push({ ...it, qty });
   });
   s.items = items;
-  s.total = items.reduce((a, it) => a + Number(it.price) * Number(it.qty), 0);
+  s.total = items.reduce((a, it) => a + Math.round(Number(it.price) * Number(it.qty)), 0);
   await localSet("sales", salesCache);
   if (authReady) await set(ref(db, `sales/${s.id}`), s);
   await postSheet({ action: "upsertSale", sale: s });
-  editSaleModal.hide();
-  renderHistory();
-  notify("Venta actualizada.");
+  editSaleModal.hide(); renderHistory(); notify("Venta actualizada.");
 });
 
 async function deleteSale(id) {
@@ -708,32 +778,29 @@ async function deleteSale(id) {
     if (p) p.stock = Number(p.stock || 0) + Number(it.qty || 0);
   });
   salesCache = salesCache.filter(x => x.id !== id);
-  await localSet("products", products);
-  await localSet("sales", salesCache);
+  await localSet("products", products); await localSet("sales", salesCache);
   if (authReady) await remove(ref(db, `sales/${id}`));
   await postSheet({ action: "deleteSale", id });
-  render();
-  notify("Venta eliminada.");
+  render(); notify("Venta eliminada.");
 }
 
 $("exportCsvBtn").addEventListener("click", () => {
   const rows = [["ID", "Fecha", "Pago", "Cliente", "Total", "Detalle"]];
-  salesCache.forEach(s => {
+  getFilteredSales().forEach(s => {
     const det = (s.items || []).map(i => i.grams ? `${i.name} (${i.grams}g)` : `${i.name} x${i.qty}`).join(" | ");
     rows.push([s.id, s.date, s.payment, `"${String(s.customer || "").replace(/"/g, '""')}"`, s.total, `"${det.replace(/"/g, '""')}"`]);
   });
   const blob = new Blob([rows.map(r => r.join(",")).join("\n")], { type: "text/csv;charset=utf-8;" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `ventas-${new Date().toLocaleDateString("sv-SE")}.csv`;
+  a.download = `ventas-${isoDateLocal(Date.now())}.csv`;
   a.click();
 });
 
 /* Venta & Sync */
 async function confirmSale() {
   if (confirmingSale || !cart.length) return notify("La boleta está vacía.");
-  confirmingSale = true;
-  $("sellButton").disabled = true;
+  confirmingSale = true; $("sellButton").disabled = true;
   try {
     const items = cart.map(c => {
       const p = products.find(x => x.id === c.id);
@@ -745,21 +812,12 @@ async function confirmSale() {
       customer: $("payment").value === "Por cobrar" ? $("saleCustomer").value.trim() : "",
       items, total: items.reduce((a, i) => a + Math.round(i.price * i.qty), 0), synced: false
     };
-    items.forEach(i => {
-      const p = products.find(x => x.id === i.id);
-      if (p) p.stock = Math.max(0, Number(p.stock || 0) - Number(i.qty || 0));
-    });
+    items.forEach(i => { const p = products.find(x => x.id === i.id); if (p) p.stock = Math.max(0, Number(p.stock || 0) - Number(i.qty || 0)); });
     salesCache.push(sale);
-    await localSet("sales", salesCache);
-    await localSet("products", products);
+    await localSet("sales", salesCache); await localSet("products", products);
     cart = []; $("cashGiven").value = ""; $("saleCustomer").value = "";
-    render();
-    notify("Venta guardada.");
-    await syncPendingSales();
-  } finally {
-    confirmingSale = false;
-    $("sellButton").disabled = false;
-  }
+    render(); notify("Venta guardada."); await syncPendingSales();
+  } finally { confirmingSale = false; $("sellButton").disabled = false; }
 }
 
 async function syncPendingSales() {
@@ -770,37 +828,26 @@ async function syncPendingSales() {
       const res = await runTransaction(ref(db), cur => {
         if (!cur || !cur.products) return cur;
         if (cur.sales?.[sale.id]) return cur;
-        sale.items.forEach(i => {
-          if (cur.products[i.id]) cur.products[i.id].stock = Math.max(0, Number(cur.products[i.id].stock || 0) - Number(i.qty || 0));
-        });
+        sale.items.forEach(i => { if (cur.products[i.id]) cur.products[i.id].stock = Math.max(0, Number(cur.products[i.id].stock || 0) - Number(i.qty || 0)); });
         if (!cur.sales) cur.sales = {};
         cur.sales[sale.id] = { ...sale, synced: true };
         return cur;
       }, { applyLocally: false });
-      if (res.committed) {
-        sale.synced = true;
-        await localSet("sales", salesCache);
-        await postSheet({ action: "upsertSale", sale });
-      }
+      if (res.committed) { sale.synced = true; await localSet("sales", salesCache); await postSheet({ action: "upsertSale", sale }); }
     }
-  } finally {
-    syncing = false;
-    renderHistory();
-  }
+  } finally { syncing = false; renderHistory(); }
 }
 
 /* Caja */
 const getActiveCashSession = () => cashSessions.find(s => s.status === "open") || null;
 
 function getSessionSalesTotals(session) {
-  const openedAt = session.openedAt;
-  const closedAt = session.closedAt || new Date().toISOString();
+  const openedAt = session.openedAt, closedAt = session.closedAt || new Date().toISOString();
   let cash = 0, other = 0, count = 0;
   salesCache.forEach(s => {
     const d = String(s.date || "");
     if (d >= openedAt && d <= closedAt) {
-      const t = Number(s.total || 0);
-      count++;
+      const t = Number(s.total || 0); count++;
       if (String(s.payment).toLowerCase() === "efectivo") cash += t;
       else if (String(s.payment) !== "Por cobrar") other += t;
     }
@@ -840,7 +887,7 @@ function renderCashBox() {
     const list = $("activeMovementsList");
     const movs = active.movements || [];
     list.innerHTML = movs.map(m => `
-      <div class="d-flex justify-content-between align-items-center bg-dark px-2 py-1 rounded border border-secondary-subtle">
+      <div class="d-flex justify-content-between align-items-center bg-light px-2 py-1 rounded border">
         <span class="text-truncate me-2"><strong class="${m.type === "in" ? "text-success" : "text-danger"}">${m.type === "in" ? "+" : "−"}${money(m.amount)}</strong> · ${escapeHTML(m.category)} ${m.note ? `(${escapeHTML(m.note)})` : ""}</span>
         <button type="button" class="btn btn-sm text-danger p-0" data-del-mov="${escapeHTML(m.id)}"><i class="bi bi-x-lg"></i></button>
       </div>
@@ -862,10 +909,10 @@ function renderCashBox() {
   const tbody = $("cashHistoryBody");
   tbody.innerHTML = "";
   const closed = cashSessions.filter(s => s.status === "closed").sort((a, b) => String(b.closedAt).localeCompare(String(a.closedAt)));
-  if (!closed.length) { tbody.innerHTML = `<tr><td colspan="6" class="text-center text-secondary py-3">Sin cierres registrados.</td></tr>`; return; }
+  if (!closed.length) { tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3">Sin cierres registrados.</td></tr>`; return; }
   closed.forEach(s => {
     const diff = Number(s.difference || 0);
-    const cls = diff === 0 ? "text-success" : diff < 0 ? "text-danger" : "text-info";
+    const cls = diff === 0 ? "text-success" : diff < 0 ? "text-danger" : "text-indigo";
     tbody.innerHTML += `<tr><td>${new Date(s.openedAt).toLocaleString("es-CL")}</td><td>${new Date(s.closedAt).toLocaleString("es-CL")}</td><td>${money(s.openingAmount)}</td><td>${money(s.expectedCash)}</td><td>${money(s.countedCash)}</td><td class="fw-bold ${cls}">${(diff > 0 ? "+" : "") + money(diff)}</td></tr>`;
   });
 }
@@ -980,7 +1027,7 @@ async function startFirebase() {
       if (!snap.exists()) return;
       products = Object.entries(snap.val()).map(([id, p]) => ({ ...p, id }));
       await localSet("products", products); cloudReady = true;
-      $("connectionText").textContent = "Conectado"; $("connectionDot").style.background = "#4ade80";
+      $("connectionText").textContent = "Conectado"; $("connectionDot").style.background = "#10b981";
       render(); syncPendingSales();
     });
     onValue(ref(db, "sales"), async snap => {
@@ -996,7 +1043,7 @@ async function startFirebase() {
       cashSessions = Object.values(snap.val());
       await localSet("cashSessions", cashSessions); renderCashBox();
     });
-  } catch (_) { $("connectionText").textContent = "Modo local"; $("connectionDot").style.background = "orange"; }
+  } catch (_) { $("connectionText").textContent = "Modo local"; $("connectionDot").style.background = "#f59e0b"; }
 }
 
 detectDeviceMode();
