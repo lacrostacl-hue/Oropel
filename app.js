@@ -55,6 +55,16 @@ const hasRealBarcode = p => {
   return Boolean(id) && !id.startsWith("MAN-") && !id.startsWith("VR-");
 };
 
+const getProductMargin = p => {
+  const priceGross = Number(p?.price || 0);
+  const costNet = Number(p?.costNet ?? p?.cost ?? 0);
+  if (priceGross <= 0) return { amount: 0, pct: 0 };
+  const priceNet = priceGross / 1.19;
+  const amount = Math.round(priceNet - costNet);
+  const pct = priceNet > 0 ? Math.round((amount / priceNet) * 100) : 0;
+  return { amount, pct };
+};
+
 const scannerModal = new bootstrap.Modal($("scannerModal"));
 const editSaleModal = new bootstrap.Modal($("editSaleModal"));
 const widgetModal = new bootstrap.Modal($("widgetModal"));
@@ -259,19 +269,32 @@ function renderCatalogEditor() {
     <table class="table table-hover align-middle mb-0 small">
       <thead>
         <tr>
-          <th>Código</th><th>Producto</th><th>Familia</th><th class="text-end">Precio</th><th class="text-end">Stock</th><th class="text-end">Acciones</th>
+          <th>Código</th>
+          <th>Producto</th>
+          <th>Familia</th>
+          <th class="text-end">Stock</th>
+          <th class="text-end">Costo</th>
+          <th class="text-end">Precio Venta</th>
+          <th class="text-end">Margen</th>
+          <th class="text-end">Acciones</th>
         </tr>
       </thead>
       <tbody>
         ${list.map(p => {
           const missing = !hasRealBarcode(p);
+          const costNet = Number(p.costNet ?? p.cost ?? 0);
+          const margin = getProductMargin(p);
+          const marginClass = margin.amount < 0 ? "text-danger" : margin.pct < 15 ? "text-warning" : "text-success";
+          const unitSuffix = isWeightProduct(p) ? "/kg" : "";
           return `
             <tr>
               <td class="text-nowrap">${missing ? '<span class="badge text-bg-warning text-dark">Sin código</span>' : `<code>${escapeHTML(p.id)}</code>`}</td>
               <td class="fw-semibold">${escapeHTML(p.name)}</td>
               <td>${escapeHTML(p.category || "Otros")}</td>
-              <td class="text-end">${money(p.price)}</td>
-              <td class="text-end">${isWeightProduct(p) ? Number(p.stock || 0).toFixed(2) + " kg" : Number(p.stock || 0) + " u."}</td>
+              <td class="text-end text-nowrap">${isWeightProduct(p) ? Number(p.stock || 0).toFixed(2) + " kg" : Number(p.stock || 0) + " u."}</td>
+              <td class="text-end text-muted text-nowrap">${money(costNet)}</td>
+              <td class="text-end fw-bold text-accent text-nowrap">${money(p.price)}${unitSuffix}</td>
+              <td class="text-end text-nowrap"><span class="fw-bold ${marginClass}">${money(margin.amount)}</span> <small class="text-muted">(${margin.pct}%)</small></td>
               <td class="text-end text-nowrap">
                 <button type="button" class="btn btn-sm btn-outline-primary me-1" data-scan-prod="${escapeHTML(p.id)}" title="Pistolear código">
                   <i class="bi bi-upc-scan"></i>
@@ -296,7 +319,7 @@ function renderCatalogEditor() {
       $("pName").value = p.name || "";
       $("pCategory").value = FAMILIES.includes(p.category) ? p.category : "Otros";
       $("pStock").value = Number(p.stock || 0);
-      $("pCostNet").value = Number(p.costNet || 0);
+      $("pCostNet").value = Number(p.costNet ?? p.cost ?? 0);
       $("pPrice").value = Number(p.price || 0);
       $("productForm").scrollIntoView({ behavior: "smooth", block: "center" });
       notify(`Editando: ${p.name}`);
@@ -312,7 +335,7 @@ function renderCatalogEditor() {
       $("pName").value = p.name || "";
       $("pCategory").value = FAMILIES.includes(p.category) ? p.category : "Otros";
       $("pStock").value = Number(p.stock || 0);
-      $("pCostNet").value = Number(p.costNet || 0);
+      $("pCostNet").value = Number(p.costNet ?? p.cost ?? 0);
       $("pPrice").value = Number(p.price || 0);
       startScanner("product-code", `Pistolea el código para "${p.name}"...`);
     });
