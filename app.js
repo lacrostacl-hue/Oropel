@@ -40,6 +40,35 @@ const $ = id => document.getElementById(id);
 const money = v => "$" + Math.round(Number(v || 0)).toLocaleString("es-CL");
 const escapeHTML = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;" }[c]));
 const getOperator = () => ($("operatorName")?.value || "").trim() || "Operador";
+const hasRealBarcode = p => { const c = getProdCode(p); return Boolean(c) && !c.startsWith("MAN-") && !c.startsWith("VR-"); };
+
+function toLocalDateKey(v) {
+  const dt = new Date(v || "");
+  if (Number.isNaN(dt.getTime())) return "";
+  return dt.toLocaleDateString("sv-SE");
+}
+
+function setHistoryRange(range) {
+  const now = new Date();
+  const today = toLocalDateKey(now);
+  let from = "";
+  let to = today;
+  if (range === "today") {
+    from = today;
+  } else if (range === "yesterday") {
+    const y = new Date(now);
+    y.setDate(now.getDate() - 1);
+    from = toLocalDateKey(y);
+    to = from;
+  } else if (range === "7d") {
+    const d7 = new Date(now);
+    d7.setDate(now.getDate() - 6);
+    from = toLocalDateKey(d7);
+  }
+  if ($("histDateFrom")) $("histDateFrom").value = from;
+  if ($("histDateTo")) $("histDateTo").value = to;
+  renderHistory();
+}
 
 const scannerModal = new bootstrap.Modal($("scannerModal"));
 const weightModal = new bootstrap.Modal($("weightModal"));
@@ -250,11 +279,33 @@ $("purchaseForm")?.addEventListener("submit", async e => {
 
 /* Inventario, Kardex, Fiados, Auditoría, Caja, Finanzas */
 function renderCatalog() {
+  const wrap = $("catalogTableWrap");
+  if (!wrap) return;
   const q = normText($("catalogSearch")?.value || "");
-  const list = state.products.filter(p => !p.ephemeral && !p.archived).filter(p => (! $("onlyMissingBarcode")?.checked || getProdCode(p) && !getProdCode(p).startsWith("MAN-")) && (! $("onlyOutOfStock")?.checked || Number(p.stock || 0) <= 0) && (!q || normText(getProdName(p)).includes(q) || normText(getProdCode(p)).includes(q))).slice(0, 120);
-  $("catalogTableWrap").innerHTML = `<table class="table table-hover align-middle mb-0 small"><thead><tr><th>Código</th><th>Producto</th><th>Familia</th><th class="text-end">Stock</th><th class="text-end">CPP</th><th class="text-end">Venta</th><th class="text-end">Acciones</th></tr></thead><tbody>${list.map(p => `<tr><td><code>${escapeHTML(p.id)}</code></td><td class="fw-semibold">${escapeHTML(getProdName(p))}</td><td>${escapeHTML(p.category || "Otros")}</td><td class="text-end">${Number(p.stock || 0)}</td><td class="text-end">${money(getProdCost(p))}</td><td class="text-end fw-bold text-accent">${money(getProdPrice(p))}</td><td class="text-end"><button class="btn btn-xs btn-outline-dark" data-ed="${escapeHTML(p.id)}"><i class="bi bi-pencil"></i></button> <button class="btn btn-xs btn-outline-danger" data-del="${escapeHTML(p.id)}"><i class="bi bi-trash"></i></button></td></tr>`).join("")}</tbody></table>`;
-  $("catalogTableWrap").querySelectorAll("[data-ed]").forEach(b => b.addEventListener("click", () => { const p = state.products.find(x => String(x.id) === b.dataset.ed); if (!p) return; $("pId").value = p.id; $("pName").value = getProdName(p); $("pCategory").value = p.category || "Otros"; $("pStock").value = p.stock || 0; $("pCostNet").value = getProdCost(p); $("pPrice").value = getProdPrice(p); }));
-  $("catalogTableWrap").querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", async () => {
+  const onlyMissing = Boolean($("onlyMissingBarcode")?.checked);
+  const onlyOut = Boolean($("onlyOutOfStock")?.checked);
+  const list = state.products
+    .filter(p => !p.ephemeral && !p.archived)
+    .filter(p => {
+      if (onlyMissing && hasRealBarcode(p)) return false;
+      if (onlyOut && Number(p.stock || 0) > 0) return false;
+      if (!q) return true;
+      return (
+        normText(getProdName(p)).includes(q) ||
+        normText(getProdCode(p)).includes(q) ||
+        normText(p.category || "Otros").includes(q)
+      );
+    })
+    .slice(0, 120);
+
+  if (!list.length) {
+    wrap.innerHTML = `<p class="text-muted small mb-0">Sin coincidencias.</p>`;
+    return;
+  }
+
+  wrap.innerHTML = `<table class="table table-hover align-middle mb-0 small"><thead><tr><th>Código</th><th>Producto</th><th>Familia</th><th class="text-end">Stock</th><th class="text-end">CPP</th><th class="text-end">Venta</th><th class="text-end">Acciones</th></tr></thead><tbody>${list.map(p => `<tr><td><code>${escapeHTML(p.id)}</code></td><td class="fw-semibold">${escapeHTML(getProdName(p))}</td><td>${escapeHTML(p.category || "Otros")}</td><td class="text-end">${Number(p.stock || 0)}</td><td class="text-end">${money(getProdCost(p))}</td><td class="text-end fw-bold text-accent">${money(getProdPrice(p))}</td><td class="text-end"><button class="btn btn-xs btn-outline-dark" data-ed="${escapeHTML(p.id)}"><i class="bi bi-pencil"></i></button> <button class="btn btn-xs btn-outline-danger" data-del="${escapeHTML(p.id)}"><i class="bi bi-trash"></i></button></td></tr>`).join("")}</tbody></table>`;
+  wrap.querySelectorAll("[data-ed]").forEach(b => b.addEventListener("click", () => { const p = state.products.find(x => String(x.id) === b.dataset.ed); if (!p) return; $("pId").value = p.id; $("pName").value = getProdName(p); $("pCategory").value = p.category || "Otros"; $("pStock").value = p.stock || 0; $("pCostNet").value = getProdCost(p); $("pPrice").value = getProdPrice(p); }));
+  wrap.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", async () => {
     if (!confirm("¿Eliminar/archivar producto?")) return;
     const res = await archiveOrDeleteProduct(db, SHEETS_API_URL, state, authReady, b.dataset.del, getOperator());
     render(); notify(res === "archived" ? "Archivado (tiene historial)." : "Eliminado.");
@@ -284,7 +335,7 @@ function renderCredits() {
   }
   for (const p of state.creditPayments) {
     const cur = map.get(p.customer) || { customer: p.customer, sales: 0, paid: 0 };
-    cur.paid += Number(p.amount || 0); map.set(p.customer, cur);
+    cur.paid += Number(p.amount || 0); map.set(s.customer, cur);
   }
   const rows = [...map.values()].map(r => ({ ...r, balance: Math.max(0, r.sales - r.paid) }));
   $("creditsSummaryBody").innerHTML = rows.map(r => `<tr><td class="fw-semibold">${escapeHTML(r.customer)}</td><td class="text-end fw-bold text-danger">${money(r.balance)}</td><td class="text-end">${money(r.sales)}</td><td class="text-end text-success">${money(r.paid)}</td></tr>`).join("");
@@ -336,19 +387,22 @@ function renderFinance() {
 function renderHistory() {
   const from = $("histDateFrom")?.value || "", to = $("histDateTo")?.value || "", pay = $("histPaymentFilter")?.value || "", sync = $("histSyncFilter")?.value || "";
   const list = [...state.salesCache].filter(s => {
-    const d = new Date(s.date).toLocaleDateString("sv-SE");
-    if (from && d < from) return false; if (to && d > to) return false;
+    const d = toLocalDateKey(s.date);
+    if (from && (!d || d < from)) return false;
+    if (to && (!d || d > to)) return false;
     if (pay && s.payment !== pay) return false;
     const st = s.syncStatus || (s.synced ? "synced" : "pending");
     if (sync && st !== sync) return false;
     return true;
   }).sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
-  $("salesHistory").innerHTML = list.map(s => {
-    const st = s.syncStatus || (s.synced ? "synced" : "pending");
-    const badge = st === "synced" ? "text-bg-success" : (st === "error" ? "text-bg-danger" : "text-bg-warning text-dark");
-    return `<tr><td>${new Date(s.date).toLocaleString("es-CL")}</td><td>${escapeHTML((s.items || []).map(i => `${i.name} x${i.qty}`).join(", "))}</td><td>${escapeHTML(s.payment)}${s.customer ? ` (${escapeHTML(s.customer)})` : ""}</td><td class="text-end fw-bold text-accent">${money(s.total)}</td><td><span class="badge ${badge}" title="${escapeHTML(s.syncError || "")}">${st}</span></td><td>${escapeHTML(s.operator || "-")}</td><td><button class="btn btn-xs btn-outline-warning" data-adj="${escapeHTML(s.id)}">Ajustar</button></td></tr>`;
-  }).join("");
+  $("salesHistory").innerHTML = list.length
+    ? list.map(s => {
+        const st = s.syncStatus || (s.synced ? "synced" : "pending");
+        const badge = st === "synced" ? "text-bg-success" : (st === "error" ? "text-bg-danger" : "text-bg-warning text-dark");
+        return `<tr><td>${new Date(s.date).toLocaleString("es-CL")}</td><td>${escapeHTML((s.items || []).map(i => `${i.name} x${i.qty}`).join(", "))}</td><td>${escapeHTML(s.payment)}${s.customer ? ` (${escapeHTML(s.customer)})` : ""}</td><td class="text-end fw-bold text-accent">${money(s.total)}</td><td><span class="badge ${badge}" title="${escapeHTML(s.syncError || "")}">${st}</span></td><td>${escapeHTML(s.operator || "-")}</td><td><button class="btn btn-xs btn-outline-warning" data-adj="${escapeHTML(s.id)}">Ajustar</button></td></tr>`;
+      }).join("")
+    : `<tr><td colspan="7" class="text-center text-muted py-3">Sin ventas para el filtro seleccionado.</td></tr>`;
 
   $("salesHistory").querySelectorAll("[data-adj]").forEach(b => b.addEventListener("click", async () => {
     const reason = prompt("Motivo del ajuste/anulación (no se borra el registro):");
@@ -475,7 +529,17 @@ $("closeFamilyBtn").addEventListener("click", () => { state.selectedFamily = nul
 $("prevProdPageBtn").addEventListener("click", () => { state.prodPage = Math.max(0, state.prodPage - 1); renderProducts(); });
 $("nextProdPageBtn").addEventListener("click", () => { state.prodPage++; renderProducts(); });
 $("topOrderBy").addEventListener("change", renderFinance);
-["histDateFrom", "histDateTo", "histPaymentFilter", "histSyncFilter"].forEach(id => $(id)?.addEventListener("change", renderHistory));
+$("catalogSearch")?.addEventListener("input", renderCatalog);
+$("onlyMissingBarcode")?.addEventListener("change", renderCatalog);
+$("onlyOutOfStock")?.addEventListener("change", renderCatalog);
+$("clearProductFormBtn")?.addEventListener("click", () => $("productForm")?.reset());
+["histDateFrom", "histDateTo", "histPaymentFilter", "histSyncFilter"].forEach(id => {
+  $(id)?.addEventListener("change", renderHistory);
+  $(id)?.addEventListener("input", renderHistory);
+});
+document.querySelectorAll("#tab-history [data-range]").forEach(btn => {
+  btn.addEventListener("click", () => setHistoryRange(btn.dataset.range));
+});
 $("clearHistoryFilterBtn")?.addEventListener("click", () => { $("histDateFrom").value = ""; $("histDateTo").value = ""; $("histPaymentFilter").value = ""; $("histSyncFilter").value = ""; renderHistory(); });
 $("retrySyncBtn")?.addEventListener("click", () => flushPendingSalesQueue(db, SHEETS_API_URL, state, authReady, render));
 $("syncFromSheetBtn")?.addEventListener("click", () => syncProductsFromSheetUpsert(SHEETS_API_URL, state, db, authReady, render, notify));
