@@ -52,9 +52,20 @@ const isMobileDevice = () => document.body.dataset.device === "celular";
 const isWeightProduct = p => Boolean(p?.byWeight) || String(p?.unit || "").toLowerCase() === "kg" || ["carnes","carne","carnicería","carniceria"].includes(String(p?.category || "").toLowerCase());
 const hasRealBarcode = p => { const id = String(p?.id || "").trim(); return Boolean(id) && !id.startsWith("MAN-") && !id.startsWith("VR-"); };
 
+const normText = v => String(v ?? "")
+  .toLowerCase()
+  .normalize("NFD")
+  .replace(/[\u0300-\u036f]/g, "")
+  .trim();
+
+const getProdName = p => String(p?.name ?? p?.nombre ?? p?.title ?? p?.description ?? "").trim();
+const getProdCode = p => String(p?.id ?? p?.code ?? p?.barcode ?? "").trim();
+const getProdCost = p => Number(p?.costNet ?? p?.cost ?? p?.costo ?? 0);
+const getProdPrice = p => Number(p?.price ?? p?.precio ?? 0);
+
 const getProductMargin = p => {
-  const priceGross = Number(p?.price || 0);
-  const costNet = Number(p?.costNet ?? p?.cost ?? 0);
+  const priceGross = getProdPrice(p);
+  const costNet = getProdCost(p);
   if (priceGross <= 0) return { amount: 0, pct: 0 };
   const priceNet = priceGross / 1.19;
   const amount = Math.round(priceNet - costNet);
@@ -153,12 +164,12 @@ function renderFamilyTabs() {
 }
 
 function getFilteredProducts() {
-  const q = ($("search").value || "").trim().toLowerCase();
+  const q = normText($("search").value || "");
   return products.filter(p => {
     if (p.ephemeral) return false;
     const fam = p.category || "Otros";
     const matchFam = q ? true : fam === selectedFamily;
-    const matchQ = !q || p.name.toLowerCase().includes(q) || String(p.id).toLowerCase().includes(q) || fam.toLowerCase().includes(q);
+    const matchQ = !q || normText(getProdName(p)).includes(q) || normText(getProdCode(p)).includes(q) || normText(fam).includes(q);
     return matchFam && matchQ;
   });
 }
@@ -168,7 +179,7 @@ function renderProducts() {
   renderCatalogEditor();
   renderLowStock();
   refreshPurchaseDatalist();
-  const q = ($("search").value || "").trim().toLowerCase();
+  const q = ($("search").value || "").trim();
   const drawer = $("familyDrawer");
   const wrap = $("products");
   $("productCount").textContent = products.filter(p => !p.ephemeral).length;
@@ -182,7 +193,7 @@ function renderProducts() {
   prodPage = Math.min(Math.max(0, prodPage), totalPages - 1);
   const slice = filtered.slice(prodPage * PAGE_SIZE, (prodPage + 1) * PAGE_SIZE);
 
-  if ($("activeFamilyTitle")) $("activeFamilyTitle").textContent = q ? `Buscar: "${$("search").value.trim()}"` : selectedFamily;
+  if ($("activeFamilyTitle")) $("activeFamilyTitle").textContent = q ? `Buscar: "${q}"` : selectedFamily;
   if ($("activeFamilyCount")) $("activeFamilyCount").textContent = `${filtered.length}`;
   if ($("prodPageInfo")) $("prodPageInfo").textContent = `Pág ${prodPage + 1}/${totalPages}`;
 
@@ -191,13 +202,13 @@ function renderProducts() {
     const weightItem = isWeightProduct(p);
     const stockNum = Number(p.stock || 0);
     const btn = document.createElement("button");
-    btn.type = "button";
+    btn.type="button";
     btn.className = "product-tile";
     btn.disabled = stockNum <= 0;
     btn.innerHTML = `
       <span class="kbd-key">${KBD_5X4[idx] || ""}</span>
-      <div class="fw-semibold small text-truncate pe-3">${escapeHTML(p.name)}</div>
-      <div class="fw-bold text-accent small mt-1">${money(p.price)}${weightItem ? "/kg" : ""}</div>
+      <div class="fw-semibold small text-truncate pe-3">${escapeHTML(getProdName(p))}</div>
+      <div class="fw-bold text-accent small mt-1">${money(getProdPrice(p))}${weightItem ? "/kg" : ""}</div>
       <small class="text-muted">${weightItem ? `${stockNum.toFixed(2)}kg` : `${stockNum}u`}</small>
     `;
     btn.addEventListener("click", () => (weightItem ? openWeightModal(p) : addToCart(p.id)));
@@ -212,19 +223,19 @@ $("nextProdPageBtn")?.addEventListener("click", () => { prodPage++; renderProduc
 async function deleteProductCatalog(id) {
   const prod = products.find(p => String(p.id) === String(id));
   if (!prod) return;
-  if (!confirm(`¿Eliminar "${prod.name}" (${prod.id})?`)) return;
+  if (!confirm(`¿Eliminar "${getProdName(prod)}" (${prod.id})?`)) return;
   products = products.filter(p => String(p.id) !== String(id));
   cart = cart.filter(c => String(c.id) !== String(id));
   await localSet("products", products.filter(p => !p.ephemeral));
   if (authReady) await remove(ref(db, `products/${id}`));
   await postSheet({ action: "deleteProduct", id });
-  render(); notify(`Eliminado: ${prod.name}`);
+  render(); notify(`Eliminado: ${getProdName(prod)}`);
 }
 
 function renderCatalogEditor() {
   const wrap = $("catalogTableWrap");
   if (!wrap) return;
-  const q = ($("catalogSearch")?.value || "").trim().toLowerCase();
+  const q = normText($("catalogSearch")?.value || "");
   const onlyMissing = Boolean($("onlyMissingBarcode")?.checked);
   const onlyOut = Boolean($("onlyOutOfStock")?.checked);
 
@@ -232,7 +243,7 @@ function renderCatalogEditor() {
     if (onlyMissing && hasRealBarcode(p)) return false;
     if (onlyOut && Number(p.stock || 0) > 0) return false;
     if (!q) return true;
-    return String(p.name || "").toLowerCase().includes(q) || String(p.id || "").toLowerCase().includes(q);
+    return normText(getProdName(p)).includes(q) || normText(getProdCode(p)).includes(q);
   }).slice(0, 120);
 
   if (!list.length) { wrap.innerHTML = `<p class="text-muted small mb-0">Sin coincidencias.</p>`; return; }
@@ -246,11 +257,11 @@ function renderCatalogEditor() {
           return `
             <tr>
               <td>${hasRealBarcode(p) ? `<code>${escapeHTML(p.id)}</code>` : '<span class="badge text-bg-warning text-dark">Sin código</span>'}</td>
-              <td class="fw-semibold">${escapeHTML(p.name)}</td>
+              <td class="fw-semibold">${escapeHTML(getProdName(p))}</td>
               <td>${escapeHTML(p.category || "Otros")}</td>
               <td class="text-end">${stockNum <= 0 ? '<span class="badge text-bg-danger">0</span>' : stockNum}</td>
-              <td class="text-end text-muted">${money(p.costNet ?? p.cost ?? 0)}</td>
-              <td class="text-end fw-bold text-accent">${money(p.price)}</td>
+              <td class="text-end text-muted">${money(getProdCost(p))}</td>
+              <td class="text-end fw-bold text-accent">${money(getProdPrice(p))}</td>
               <td class="text-end">${money(margin.amount)} (${margin.pct}%)</td>
               <td class="text-end text-nowrap">
                 <button type="button" class="btn btn-xs btn-outline-primary" data-scan-prod="${escapeHTML(p.id)}"><i class="bi bi-upc-scan"></i></button>
@@ -268,11 +279,11 @@ function renderCatalogEditor() {
     if (!p) return;
     editingProductOriginalId = p.id;
     $("pId").value = hasRealBarcode(p) ? p.id : "";
-    $("pName").value = p.name || "";
+    $("pName").value = getProdName(p);
     $("pCategory").value = FAMILIES.includes(p.category) ? p.category : "Otros";
     $("pStock").value = Number(p.stock || 0);
-    $("pCostNet").value = Number(p.costNet ?? p.cost ?? 0);
-    $("pPrice").value = Number(p.price || 0);
+    $("pCostNet").value = getProdCost(p);
+    $("pPrice").value = getProdPrice(p);
   }));
   wrap.querySelectorAll("[data-scan-prod]").forEach(btn => btn.addEventListener("click", () => {
     editingProductOriginalId = btn.dataset.scanProd;
@@ -289,37 +300,41 @@ function renderLowStock() {
   const wrap = $("lowStockList");
   if (!wrap) return;
   const low = products.filter(p => !p.ephemeral && Number(p.stock || 0) <= 2);
-  wrap.innerHTML = low.length ? `<div class="d-flex flex-wrap gap-1">${low.map(p => `<span class="badge text-bg-warning text-dark">${escapeHTML(p.name)} (${Number(p.stock || 0)})</span>`).join("")}</div>` : `<small class="text-muted">Sin stock crítico.</small>`;
+  wrap.innerHTML = low.length ? `<div class="d-flex flex-wrap gap-1">${low.map(p => `<span class="badge text-bg-warning text-dark">${escapeHTML(getProdName(p))} (${Number(p.stock || 0)})</span>`).join("")}</div>` : `<small class="text-muted">Sin stock crítico.</small>`;
 }
 
 $("copyRestockBtn")?.addEventListener("click", () => {
   const low = products.filter(p => !p.ephemeral && Number(p.stock || 0) <= 2);
-  navigator.clipboard?.writeText(low.map(p => `• ${p.name} (${p.stock})`).join("\n")).then(() => notify("Copiado."));
+  navigator.clipboard?.writeText(low.map(p => `• ${getProdName(p)} (${p.stock})`).join("\n")).then(() => notify("Copiado."));
 });
 
-/* Módulo de Compras (búsqueda por código o nombre + editar/sumar stock) */
+/* Módulo de Compras (búsqueda por código o nombre en ambos campos) */
 function refreshPurchaseDatalist() {
   const dl = $("purchaseProductList");
   if (!dl) return;
   const real = products.filter(p => !p.ephemeral);
   dl.innerHTML = real
-    .slice(0, 300)
-    .map(p => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)} (${Number(p.stock || 0)})</option>`)
+    .slice(0, 400)
+    .map(p => `<option value="${escapeHTML(getProdName(p))}">${escapeHTML(getProdCode(p))} · Stock ${Number(p.stock || 0)}</option>`)
     .join("");
 }
 
 function fillPurchaseFormFromProduct(existing) {
-  purchaseTargetId = existing.id;
+  const code = getProdCode(existing);
+  const name = getProdName(existing);
+  const cat = existing.category || existing.categoria || "Otros";
+
+  purchaseTargetId = code;
   $("purchaseModeBadge").className = "badge text-bg-success";
   $("purchaseModeBadge").textContent = "Existe (Editar / Sumar)";
-  $("purBarcode").value = existing.id;
-  $("purName").value = existing.name || "";
-  $("purCategory").value = FAMILIES.includes(existing.category) ? existing.category : "Otros";
+  $("purBarcode").value = code;
+  $("purName").value = name;
+  $("purCategory").value = FAMILIES.includes(cat) ? cat : "Otros";
   $("purCurrentStock").value = Number(existing.stock || 0);
   $("purStockMode").value = "add";
   $("purQty").value = "1";
-  $("purCostNet").value = Number(existing.costNet ?? existing.cost ?? 0);
-  $("purPrice").value = Number(existing.price || 0);
+  $("purCostNet").value = getProdCost(existing);
+  $("purPrice").value = getProdPrice(existing);
   if ($("purchaseMatches")) $("purchaseMatches").innerHTML = "";
   updatePurchaseTotal();
 }
@@ -332,63 +347,65 @@ function updatePurchaseTotal() {
   if ($("purTotalCost")) $("purTotalCost").textContent = money(baseForCost * cost);
 }
 
-function lookupPurchaseProduct(query) {
-  const clean = String(query || "").trim();
+function lookupPurchaseProduct(query, { fromNameField = false } = {}) {
+  const raw = String(query || "").trim();
+  const q = normText(raw);
   const badge = $("purchaseModeBadge");
   const matchesWrap = $("purchaseMatches");
-  if (!clean) {
+
+  if (!q) {
     purchaseTargetId = null;
     if (matchesWrap) matchesWrap.innerHTML = "";
-    badge.className = "badge text-bg-secondary";
-    badge.textContent = "Esperando código";
+    if (badge) {
+      badge.className = "badge text-bg-secondary";
+      badge.textContent = "Esperando código";
+    }
     return;
   }
 
   const real = products.filter(p => !p.ephemeral);
-  const byCode = real.find(p => String(p.id).toLowerCase() === clean.toLowerCase());
-  if (byCode) {
-    fillPurchaseFormFromProduct(byCode);
-    notify(`Cargado: ${byCode.name} (Stock: ${Number(byCode.stock || 0)})`);
+
+  const exact = real.find(p =>
+    normText(getProdCode(p)) === q ||
+    normText(getProdName(p)) === q
+  );
+  if (exact) {
+    fillPurchaseFormFromProduct(exact);
+    notify(`Cargado: ${getProdName(exact)} (Stock: ${Number(exact.stock || 0)})`);
     return;
   }
 
-  const byNameExact = real.find(p => String(p.name || "").trim().toLowerCase() === clean.toLowerCase());
-  if (byNameExact) {
-    fillPurchaseFormFromProduct(byNameExact);
-    notify(`Cargado: ${byNameExact.name} (Stock: ${Number(byNameExact.stock || 0)})`);
-    return;
-  }
-
+  const tokens = q.split(/\s+/).filter(Boolean);
   const partial = real
-    .filter(p =>
-      String(p.name || "").toLowerCase().includes(clean.toLowerCase()) ||
-      String(p.id || "").toLowerCase().includes(clean.toLowerCase())
-    )
-    .slice(0, 6);
-
-  if (partial.length === 1) {
-    fillPurchaseFormFromProduct(partial[0]);
-    notify(`Cargado: ${partial[0].name}`);
-    return;
-  }
+    .filter(p => {
+      const hay = `${normText(getProdCode(p))} ${normText(getProdName(p))} ${normText(p.category || "")}`;
+      return tokens.every(t => hay.includes(t));
+    })
+    .slice(0, 8);
 
   if (matchesWrap) {
-    matchesWrap.innerHTML = partial.map(p =>
-      `<button type="button" class="btn btn-xs btn-outline-dark" data-pick-pur="${escapeHTML(p.id)}">${escapeHTML(p.name)} · ${Number(p.stock || 0)}</button>`
-    ).join("");
+    matchesWrap.innerHTML = partial.map(p => {
+      const code = getProdCode(p);
+      const name = getProdName(p);
+      return `<button type="button" class="btn btn-xs btn-outline-dark" data-pick-pur="${escapeHTML(code)}">${escapeHTML(name)} <span class="text-muted">(${Number(p.stock || 0)})</span></button>`;
+    }).join("");
+
     matchesWrap.querySelectorAll("[data-pick-pur]").forEach(btn => {
       btn.addEventListener("click", () => {
-        const found = real.find(x => String(x.id) === String(btn.dataset.pickPur));
+        const found = real.find(x => getProdCode(x) === String(btn.dataset.pickPur));
         if (found) fillPurchaseFormFromProduct(found);
       });
     });
   }
 
   purchaseTargetId = null;
-  badge.className = "badge text-bg-warning text-dark";
-  badge.textContent = partial.length ? "Elige coincidencia o Nuevo" : "Nuevo (Se creará)";
-  if (!$("purName").value.trim() && !/^\d{6,}$/.test(clean)) {
-    $("purName").value = clean;
+  if (badge) {
+    badge.className = "badge text-bg-warning text-dark";
+    badge.textContent = partial.length ? `${partial.length} coincidencias` : "Nuevo (Se creará)";
+  }
+
+  if (!fromNameField && !$("purName").value.trim() && !/^\d{5,}$/.test(raw)) {
+    $("purName").value = raw;
   }
   updatePurchaseTotal();
 }
@@ -404,8 +421,11 @@ function renderPurchases() {
 }
 
 $("purScanBtn")?.addEventListener("click", () => startScanner("purchase", "Pistolea el código de compra..."));
-$("purBarcode")?.addEventListener("input", () => lookupPurchaseProduct($("purBarcode").value));
-$("purBarcode")?.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); lookupPurchaseProduct($("purBarcode").value); } });
+$("purBarcode")?.addEventListener("input", () => lookupPurchaseProduct($("purBarcode").value, { fromNameField: false }));
+$("purBarcode")?.addEventListener("change", () => lookupPurchaseProduct($("purBarcode").value, { fromNameField: false }));
+$("purName")?.addEventListener("input", () => {
+  if (!purchaseTargetId) lookupPurchaseProduct($("purName").value, { fromNameField: true });
+});
 $("purStockMode")?.addEventListener("change", updatePurchaseTotal);
 $("purCurrentStock")?.addEventListener("input", updatePurchaseTotal);
 $("purQty")?.addEventListener("input", updatePurchaseTotal);
@@ -435,13 +455,13 @@ $("purchaseForm")?.addEventListener("submit", async e => {
   if (!name || price <= 0) return notify("Completa nombre y precio de venta.");
 
   const idx = products.findIndex(p => !p.ephemeral && (
-    (purchaseTargetId && String(p.id) === String(purchaseTargetId)) ||
-    String(p.id).toLowerCase() === rawCode.toLowerCase() ||
-    String(p.name || "").trim().toLowerCase() === name.toLowerCase()
+    (purchaseTargetId && getProdCode(p) === String(purchaseTargetId)) ||
+    (rawCode && normText(getProdCode(p)) === normText(rawCode)) ||
+    normText(getProdName(p)) === normText(name)
   ));
 
   const id = idx >= 0
-    ? products[idx].id
+    ? getProdCode(products[idx])
     : (/^\d{4,}$/.test(rawCode) ? rawCode : "MAN-" + Date.now());
 
   const finalStock = idx >= 0
@@ -449,7 +469,7 @@ $("purchaseForm")?.addEventListener("submit", async e => {
     : (qty || editedCurrentStock);
 
   const product = idx >= 0
-    ? { ...products[idx], name, category, stock: finalStock, costNet, costGross: Math.round(costNet * 1.19), price }
+    ? { ...products[idx], id, name, category, stock: finalStock, costNet, costGross: Math.round(costNet * 1.19), price }
     : { id, name, category, byWeight: category === "Carnes", unit: category === "Carnes" ? "kg" : "u", stock: finalStock, costNet, costGross: Math.round(costNet * 1.19), price, source: "Compra" };
 
   if (idx >= 0) products[idx] = product; else products.push(product);
@@ -487,9 +507,9 @@ $("purchaseForm")?.addEventListener("submit", async e => {
 });
 
 /* Venta por gramos & Carrito */
-function openWeightModal(p) { pendingWeightProduct = p; $("wProductName").textContent = p.name; $("wPricePerKg").textContent = money(p.price); $("wStockKg").textContent = `${Number(p.stock || 0).toFixed(2)} kg`; $("wGrams").value = "500"; syncWeightFromGrams(); weightModal.show(); }
-function syncWeightFromGrams() { if (!pendingWeightProduct) return; const g = Math.max(0, Number($("wGrams").value) || 0); const total = Math.round((g / 1000) * Number(pendingWeightProduct.price || 0)); $("wMoney").value = total || ""; $("wCalculatedTotal").textContent = money(total); }
-function syncWeightFromMoney() { if (!pendingWeightProduct) return; const amt = Math.max(0, Number($("wMoney").value) || 0); const pricePerKg = Number(pendingWeightProduct.price || 0); $("wGrams").value = pricePerKg > 0 ? Math.round((amt / pricePerKg) * 1000) : 0; $("wCalculatedTotal").textContent = money(amt); }
+function openWeightModal(p) { pendingWeightProduct = p; $("wProductName").textContent = getProdName(p); $("wPricePerKg").textContent = money(getProdPrice(p)); $("wStockKg").textContent = `${Number(p.stock || 0).toFixed(2)} kg`; $("wGrams").value = "500"; syncWeightFromGrams(); weightModal.show(); }
+function syncWeightFromGrams() { if (!pendingWeightProduct) return; const g = Math.max(0, Number($("wGrams").value) || 0); const total = Math.round((g / 1000) * getProdPrice(pendingWeightProduct)); $("wMoney").value = total || ""; $("wCalculatedTotal").textContent = money(total); }
+function syncWeightFromMoney() { if (!pendingWeightProduct) return; const amt = Math.max(0, Number($("wMoney").value) || 0); const pricePerKg = getProdPrice(pendingWeightProduct); $("wGrams").value = pricePerKg > 0 ? Math.round((amt / pricePerKg) * 1000) : 0; $("wCalculatedTotal").textContent = money(amt); }
 $("wGrams")?.addEventListener("input", syncWeightFromGrams);
 $("wMoney")?.addEventListener("input", syncWeightFromMoney);
 document.querySelectorAll(".quick-grams").forEach(btn => btn.addEventListener("click", () => { $("wGrams").value = btn.dataset.g; syncWeightFromGrams(); }));
@@ -497,12 +517,12 @@ $("confirmWeightBtn")?.addEventListener("click", () => {
   if (!pendingWeightProduct) return;
   const grams = Math.max(0, Number($("wGrams").value) || 0); const kg = grams / 1000;
   if (kg <= 0) return;
-  const totalPrice = Math.round(kg * Number(pendingWeightProduct.price || 0));
+  const totalPrice = Math.round(kg * getProdPrice(pendingWeightProduct));
   cart.push({ key: createId(), id: pendingWeightProduct.id, qty: kg, grams, isWeight: true, customPrice: totalPrice / kg });
   weightModal.hide(); pendingWeightProduct = null; renderCart();
 });
 
-function getCartTotal() { return cart.reduce((sum, it) => { const p = products.find(x => x.id === it.id); if (!p) return sum; return sum + Math.round((it.customPrice !== undefined ? Number(it.customPrice) : Number(p.price)) * Number(it.qty || 0)); }, 0); }
+function getCartTotal() { return cart.reduce((sum, it) => { const p = products.find(x => x.id === it.id); if (!p) return sum; return sum + Math.round((it.customPrice !== undefined ? Number(it.customPrice) : getProdPrice(p)) * Number(it.qty || 0)); }, 0); }
 function updatePaymentUI() { const pay = $("payment").value; $("cashChangeBox").style.display = pay === "Efectivo" ? "block" : "none"; $("saleCustomerBox").style.display = pay === "Por cobrar" ? "block" : "none"; updateCashChange(); }
 function updateCashChange() { const total = getCartTotal(); const given = Number($("cashGiven").value) || 0; if (!given) { $("cashChangeOut").textContent = "$0"; return; } const diff = given - total; $("cashChangeOut").textContent = diff >= 0 ? money(diff) : `Faltan ${money(Math.abs(diff))}`; }
 
@@ -513,11 +533,11 @@ function renderCart() {
   cart.forEach(it => {
     const p = products.find(x => x.id === it.id); if (!p) return;
     const key = it.key || it.id;
-    const unitPrice = it.customPrice !== undefined ? Number(it.customPrice) : Number(p.price);
+    const unitPrice = it.customPrice !== undefined ? Number(it.customPrice) : getProdPrice(p);
     const lineTotal = Math.round(unitPrice * Number(it.qty || 0)); total += lineTotal;
     const row = document.createElement("div");
     row.className = "d-flex justify-content-between align-items-center py-1 border-bottom gap-1 small";
-    row.innerHTML = `<div class="text-truncate flex-grow-1"><strong>${escapeHTML(p.name)}</strong> <span class="text-muted">${it.isWeight ? `${it.grams}g` : `×${it.qty}`} · ${money(lineTotal)}</span></div><button type="button" class="btn btn-xs btn-outline-danger" data-rm="${escapeHTML(key)}"><i class="bi bi-trash"></i></button>`;
+    row.innerHTML = `<div class="text-truncate flex-grow-1"><strong>${escapeHTML(getProdName(p))}</strong> <span class="text-muted">${it.isWeight ? `${it.grams}g` : `×${it.qty}`} · ${money(lineTotal)}</span></div><button type="button" class="btn btn-xs btn-outline-danger" data-rm="${escapeHTML(key)}"><i class="bi bi-trash"></i></button>`;
     row.querySelector("[data-rm]").addEventListener("click", () => { cart = cart.filter(x => (x.key || x.id) !== key); renderCart(); });
     wrap.appendChild(row);
   });
@@ -543,13 +563,13 @@ function printReceiptData(sale) {
   $("printTicket").innerHTML = `<strong>CAJA POS</strong><br>${(sale.items || []).map(i => `${escapeHTML(i.name)} x${i.qty} ${money(i.price * i.qty)}`).join("<br>")}<hr>Neto ${money(total - iva)} · IVA ${money(iva)} · TOTAL ${money(total)}`;
   window.print();
 }
-$("printCurrentBtn")?.addEventListener("click", () => { if (!cart.length) return; printReceiptData({ items: cart.map(c => { const p = products.find(x => x.id === c.id); return { name: p.name, qty: c.qty, price: c.customPrice ?? p.price }; }), total: getCartTotal() }); });
+$("printCurrentBtn")?.addEventListener("click", () => { if (!cart.length) return; printReceiptData({ items: cart.map(c => { const p = products.find(x => x.id === c.id); return { name: getProdName(p), qty: c.qty, price: c.customPrice ?? getProdPrice(p) }; }), total: getCartTotal() }); });
 
 async function confirmSale() {
   if (confirmingSale || !cart.length) return;
   confirmingSale = true; $("sellButton").disabled = true;
   try {
-    const items = cart.map(c => { const p = products.find(x => x.id === c.id); const unitPrice = c.customPrice !== undefined ? Number(c.customPrice) : Number(p.price); return { id: p.id, name: p.name, qty: Number(c.qty), grams: c.grams || 0, price: unitPrice, costNet: Number(p.costNet || 0), category: p.category || "Otros", ephemeral: Boolean(c.ephemeral || p.ephemeral) }; });
+    const items = cart.map(c => { const p = products.find(x => x.id === c.id); const unitPrice = c.customPrice !== undefined ? Number(c.customPrice) : getProdPrice(p); return { id: p.id, name: getProdName(p), qty: Number(c.qty), grams: c.grams || 0, price: unitPrice, costNet: getProdCost(p), category: p.category || "Otros", ephemeral: Boolean(c.ephemeral || p.ephemeral) }; });
     const sale = { id: createId(), date: new Date().toISOString(), payment: $("payment").value, customer: $("payment").value === "Por cobrar" ? $("saleCustomer").value.trim() : "", items, total: items.reduce((a, i) => a + Math.round(i.price * i.qty), 0), synced: false };
     items.forEach(i => { if (!i.ephemeral) { const p = products.find(x => x.id === i.id); if (p) p.stock = Math.max(0, Number(p.stock || 0) - Number(i.qty || 0)); } });
     salesCache.push(sale);
@@ -575,7 +595,7 @@ function computeMetrics() {
   const todaySales = salesCache.filter(s => isoDateLocal(s.date || "") === today);
   const todayTotal = todaySales.reduce((a, s) => a + Number(s.total || 0), 0);
   let salesGross = 0, costNet = 0; const byCat = {}, byPay = {}, byDay = {}; const byHour = Array.from({ length: 24 }, () => 0);
-  salesCache.forEach(s => { const t = Number(s.total || 0); salesGross += t; byPay[s.payment || "Otro"] = (byPay[s.payment || "Otro"] || 0) + t; const dt = new Date(s.date || ""); if (!Number.isNaN(dt.getTime())) { byDay[isoDateLocal(dt).slice(5)] = (byDay[isoDateLocal(dt).slice(5)] || 0) + t; byHour[dt.getHours()] += t; } (s.items || []).forEach(it => { const prod = products.find(p => String(p.id) === String(it.id)); costNet += Number(it.costNet ?? prod?.costNet ?? 0) * Number(it.qty || 0); const cat = it.category || prod?.category || "Otros"; byCat[cat] = (byCat[cat] || 0) + Number(it.price || 0) * Number(it.qty || 0); }); });
+  salesCache.forEach(s => { const t = Number(s.total || 0); salesGross += t; byPay[s.payment || "Otro"] = (byPay[s.payment || "Otro"] || 0) + t; const dt = new Date(s.date || ""); if (!Number.isNaN(dt.getTime())) { byDay[isoDateLocal(dt).slice(5)] = (byDay[isoDateLocal(dt).slice(5)] || 0) + t; byHour[dt.getHours()] += t; } (s.items || []).forEach(it => { const prod = products.find(p => String(p.id) === String(it.id)); costNet += Number(it.costNet ?? (prod ? getProdCost(prod) : 0)) * Number(it.qty || 0); const cat = it.category || prod?.category || "Otros"; byCat[cat] = (byCat[cat] || 0) + Number(it.price || 0) * Number(it.qty || 0); }); });
   let totalExpenses = 0, expServices = 0, expFuel = 0;
   cashSessions.forEach(s => (s.movements || []).forEach(m => { if (m.type === "out") { totalExpenses += Number(m.amount || 0); if (m.category === "Servicios") expServices += Number(m.amount || 0); if (m.category === "Petroleo") expFuel += Number(m.amount || 0); } }));
   const ivaSale = Math.round(salesGross * 19 / 119); const ivaBuy = Math.round(costNet * 0.19); const f29 = ivaSale - ivaBuy;
@@ -629,7 +649,7 @@ async function startScanner(mode = "cart", statusText = "Iniciando cámara...") 
       const clean = String(code).trim();
       try { await html5Qr?.stop(); } catch (_) {} scannerModal.hide();
       if (scanMode === "product-code") { $("pId").value = clean; notify(`Código asignado: ${clean}`); return; }
-      if (scanMode === "purchase") { $("purBarcode").value = clean; lookupPurchaseProduct(clean); return; }
+      if (scanMode === "purchase") { $("purBarcode").value = clean; lookupPurchaseProduct(clean, { fromNameField: false }); return; }
       if (addToCart(clean)) notify(`Agregado: ${clean}`);
       else if (isMobileDevice()) { $("qcCode").value = clean; openModalOverReceipt(quickCreateProductModal); }
       else { document.querySelector('[data-bs-target="#tab-products"]').click(); $("pId").value = clean; }
@@ -676,7 +696,7 @@ document.addEventListener("keydown", e => {
     const prod = getFilteredProducts()[prodPage * PAGE_SIZE + slot];
     if (prod) {
       if (isWeightProduct(prod)) openWeightModal(prod);
-      else if (addToCart(prod.id)) notify(`[${k}] + ${prod.name}`);
+      else if (addToCart(prod.id)) notify(`[${k}] + ${getProdName(prod)}`);
     }
   }
 });
