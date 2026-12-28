@@ -184,3 +184,54 @@ body {
   .print-only { display: block !important; width: 72mm; margin: 0 auto; font-family: monospace; font-size: 12px; color: #000; }
   .print-only hr { border-top: 1px dashed #000; margin: 6px 0; }
 }
+
+.btn-xs {
+  padding: 0.18rem 0.45rem;
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+.grid-5x4 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+@media (max-width: 767.98px) {
+  .grid-5x4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.family-card-btn,
+.product-tile {
+  position: relative;
+  text-align: left;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 0.5rem;
+  padding: 0.45rem 0.55rem;
+  background: #fff;
+  min-height: 64px;
+}
+
+.family-card-btn.active {
+  border-color: #059669;
+  background: #ecfdf5;
+}
+
+.kbd-key {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 0.05rem 0.3rem;
+  border-radius: 4px;
+  background: #0f172a;
+  color: #fff;
+}
+
+.kpi-widget .kpi-value {
+  font-size: 1rem;
+  font-weight: 700;
+}
