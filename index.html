@@ -13,52 +13,58 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body>
-  <nav class="navbar navbar-expand-lg sticky-top glass-nav border-bottom no-print">
+  <nav class="navbar navbar-expand-lg sticky-top glass-nav border-bottom no-print py-1">
     <div class="container-xxl">
-      <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="#">
+      <a class="navbar-brand fw-bold d-flex align-items-center gap-2 fs-6" href="#">
         <span class="brand-badge"><i class="bi bi-stars"></i></span>
         <span>Caja <span class="text-accent">POS</span></span>
-        <span class="badge rounded-pill badge-soft-emerald small d-none d-sm-inline">Excel + Firebase</span>
+        <span class="badge rounded-pill badge-soft-emerald small d-none d-sm-inline">5x4 Teclado</span>
       </a>
 
-      <div class="d-flex align-items-center gap-2 gap-sm-3">
-        <span id="deviceBadge" class="badge rounded-pill badge-soft-indigo small">Detectando...</span>
-        <div class="status-pill d-flex align-items-center gap-2">
+      <div class="d-flex align-items-center gap-2">
+        <span id="kbdModeBadge" class="badge rounded-pill badge-soft-indigo small" title="Teclas 12345 / QWERT / ASDFG / ZXCVB">KBD: 5x4</span>
+        <span id="deviceBadge" class="badge rounded-pill badge-soft-indigo small d-none d-md-inline">Detectando...</span>
+        <div class="status-pill d-flex align-items-center gap-1 py-1 px-2">
           <span id="connectionDot" class="dot"></span>
           <span id="connectionText" class="small fw-medium">Iniciando...</span>
         </div>
-        <button id="exportCsvBtn" class="btn btn-sm btn-outline-dark fw-semibold" type="button" title="Exportar ventas CSV">
+        <button id="exportCsvBtn" class="btn btn-xs btn-outline-dark fw-semibold" type="button" title="Exportar ventas CSV">
           <i class="bi bi-download"></i> <span class="d-none d-md-inline">CSV</span>
         </button>
       </div>
     </div>
   </nav>
 
-  <main class="container-xxl py-4 no-print">
-    <ul class="nav nav-pills gap-2 mb-4 flex-nowrap overflow-auto pb-1" id="mainTabs" role="tablist">
+  <main class="container-xxl py-3 no-print">
+    <ul class="nav nav-pills gap-1 mb-3 flex-nowrap overflow-auto pb-1 small" id="mainTabs" role="tablist">
       <li class="nav-item">
-        <button class="nav-link active fw-semibold" data-bs-toggle="pill" data-bs-target="#tab-pos" type="button">
+        <button class="nav-link active fw-semibold py-1 px-2" data-bs-toggle="pill" data-bs-target="#tab-pos" type="button">
           <i class="bi bi-shop me-1"></i> Caja POS
         </button>
       </li>
       <li class="nav-item">
-        <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#tab-products" type="button">
+        <button class="nav-link fw-semibold py-1 px-2" data-bs-toggle="pill" data-bs-target="#tab-purchases" type="button">
+          <i class="bi bi-bag-plus me-1"></i> Compras / Stock
+        </button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link fw-semibold py-1 px-2" data-bs-toggle="pill" data-bs-target="#tab-products" type="button">
           <i class="bi bi-file-earmark-spreadsheet me-1"></i> Productos / Excel
         </button>
       </li>
       <li class="nav-item">
-        <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#tab-finance" type="button">
+        <button class="nav-link fw-semibold py-1 px-2" data-bs-toggle="pill" data-bs-target="#tab-finance" type="button">
           <i class="bi bi-graph-up-arrow me-1"></i> Finanzas &amp; F29
         </button>
       </li>
       <li class="nav-item">
-        <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#tab-history" type="button">
-          <i class="bi bi-clock-history me-1"></i> Historial Editable
+        <button class="nav-link fw-semibold py-1 px-2" data-bs-toggle="pill" data-bs-target="#tab-history" type="button">
+          <i class="bi bi-clock-history me-1"></i> Historial
         </button>
       </li>
       <li class="nav-item">
-        <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#tab-cash" type="button">
-          <i class="bi bi-safe2 me-1"></i> Apertura / Cierre
+        <button class="nav-link fw-semibold py-1 px-2" data-bs-toggle="pill" data-bs-target="#tab-cash" type="button">
+          <i class="bi bi-safe2 me-1"></i> Caja
         </button>
       </li>
     </ul>
@@ -69,132 +75,122 @@
         <div class="pos-split pos-has-mobile-bar">
           <!-- CAJÓN IZQUIERDO -->
           <div class="pos-left">
-            <div class="row g-3 mb-4">
+            <div class="row g-2 mb-3">
               <div class="col-6 col-xl-3">
-                <div class="kpi-widget kpi-emerald" role="button" data-widget="today">
+                <div class="kpi-widget kpi-emerald p-2" role="button" data-widget="today">
                   <div class="d-flex justify-content-between align-items-start">
-                    <span class="kpi-label">Ventas de hoy</span>
-                    <i class="bi bi-cash-coin fs-5"></i>
+                    <span class="kpi-label">Ventas hoy</span>
+                    <i class="bi bi-cash-coin small"></i>
                   </div>
-                  <div class="kpi-value mt-2" id="todayTotal">$0</div>
-                  <div class="kpi-hint"><i class="bi bi-hand-index-thumb"></i> Toca para ver desglose</div>
+                  <div class="kpi-value mt-1" id="todayTotal">$0</div>
                 </div>
               </div>
               <div class="col-6 col-xl-3">
-                <div class="kpi-widget kpi-indigo" role="button" data-widget="tx">
+                <div class="kpi-widget kpi-indigo p-2" role="button" data-widget="tx">
                   <div class="d-flex justify-content-between align-items-start">
                     <span class="kpi-label">Transacciones</span>
-                    <i class="bi bi-receipt fs-5"></i>
+                    <i class="bi bi-receipt small"></i>
                   </div>
-                  <div class="kpi-value mt-2" id="todayCount">0</div>
-                  <div class="kpi-hint"><i class="bi bi-hand-index-thumb"></i> Ticket promedio y pagos</div>
+                  <div class="kpi-value mt-1" id="todayCount">0</div>
                 </div>
               </div>
               <div class="col-6 col-xl-3">
-                <div class="kpi-widget kpi-amber" role="button" data-widget="stock">
+                <div class="kpi-widget kpi-amber p-2" role="button" data-widget="stock">
                   <div class="d-flex justify-content-between align-items-start">
-                    <span class="kpi-label">Catálogo Excel</span>
-                    <i class="bi bi-box-seam fs-5"></i>
+                    <span class="kpi-label">Catálogo</span>
+                    <i class="bi bi-box-seam small"></i>
                   </div>
-                  <div class="kpi-value mt-2" id="productCount">0</div>
-                  <div class="kpi-hint"><i class="bi bi-hand-index-thumb"></i> Valor inventario y quiebres</div>
+                  <div class="kpi-value mt-1" id="productCount">0</div>
                 </div>
               </div>
               <div class="col-6 col-xl-3">
-                <div class="kpi-widget kpi-coral" role="button" data-widget="split">
+                <div class="kpi-widget kpi-coral p-2" role="button" data-widget="split">
                   <div class="d-flex justify-content-between align-items-start">
-                    <span class="kpi-label">Caja 60 / 20 / 20</span>
-                    <i class="bi bi-pie-chart fs-5"></i>
+                    <span class="kpi-label">60/20/20</span>
+                    <i class="bi bi-pie-chart small"></i>
                   </div>
-                  <div class="kpi-value mt-2" id="widgetProfit60">$0</div>
-                  <div class="kpi-hint"><i class="bi bi-hand-index-thumb"></i> Utilidad / Agua-Luz / Petróleo</div>
+                  <div class="kpi-value mt-1" id="widgetProfit60">$0</div>
                 </div>
               </div>
             </div>
 
             <div class="card glass-card border-0 mb-3">
-              <div class="card-body">
-                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+              <div class="card-body p-3">
+                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-2">
                   <div>
-                    <h5 class="card-title mb-0 fw-bold">Familias de productos</h5>
-                    <small class="text-muted">Toca una familia para desplegar sus productos</small>
+                    <h6 class="card-title mb-0 fw-bold">Grilla 5×4 Familias</h6>
+                    <small class="text-muted">Teclas: <code>12345</code> · <code>QWERT</code> · <code>ASDFG</code> · <code>ZXCVB</code></small>
                   </div>
-                  <div class="input-group" style="max-width: 440px;">
+                  <div class="input-group input-group-sm" style="max-width: 420px;">
                     <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-                    <input id="search" type="search" class="form-control bg-white" placeholder="Buscar o pistolear código...">
+                    <input id="search" type="search" class="form-control bg-white" placeholder="Buscar o pistolear (F2)...">
                     <button id="scanButton" class="btn btn-accent fw-semibold" type="button">
                       <i class="bi bi-upc-scan me-1"></i> Pistolear
                     </button>
                   </div>
                 </div>
 
-                <div id="familyTabs" class="families-grid mb-3" role="tablist"></div>
+                <div id="familyTabs" class="grid-5x4 mb-3" role="tablist"></div>
 
                 <div id="familyDrawer" class="family-drawer" style="display:none;">
-                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
+                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 pb-2 border-bottom">
                     <div class="d-flex align-items-center gap-2">
-                      <i class="bi bi-folder2-open text-accent fs-5"></i>
-                      <h6 class="mb-0 fw-bold" id="activeFamilyTitle">Familia</h6>
+                      <i class="bi bi-folder2-open text-accent"></i>
+                      <strong class="small" id="activeFamilyTitle">Familia</strong>
                       <span class="badge rounded-pill badge-soft-indigo" id="activeFamilyCount">0</span>
+                      <span class="kbd-hint" id="prodPageInfo">Pág 1/1</span>
                     </div>
-                    <button id="closeFamilyBtn" type="button" class="btn btn-sm btn-outline-secondary">
-                      <i class="bi bi-chevron-up me-1"></i> Ocultar productos
-                    </button>
+                    <div class="d-flex gap-1">
+                      <button id="prevProdPageBtn" type="button" class="btn btn-xs btn-outline-dark">←</button>
+                      <button id="nextProdPageBtn" type="button" class="btn btn-xs btn-outline-dark">→</button>
+                      <button id="closeFamilyBtn" type="button" class="btn btn-xs btn-outline-secondary">
+                        Ocultar (Esc)
+                      </button>
+                    </div>
                   </div>
-                  <div id="products" class="products-grid"></div>
+                  <div id="products" class="grid-5x4"></div>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- CAJÓN DERECHO: BOLETA FIJA -->
+          <!-- CAJÓN DERECHO: BOLETA -->
           <div class="pos-right" id="receiptColumn">
             <div class="card glass-card border-0 receipt-panel">
-              <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                  <h5 class="card-title fw-bold mb-0"><i class="bi bi-receipt-cutoff text-accent me-1"></i> Boleta en curso</h5>
+              <div class="card-body p-3">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <h6 class="card-title fw-bold mb-0"><i class="bi bi-receipt-cutoff text-accent me-1"></i> Boleta</h6>
                   <span id="receiptCount" class="badge rounded-pill badge-soft-emerald">0 ítems</span>
                 </div>
-                <div class="d-flex justify-content-between small text-muted border-bottom pb-2 mb-2">
+                <div class="d-flex justify-content-between small text-muted border-bottom pb-1 mb-2">
                   <span id="receiptFolio">Folio #---</span>
                   <span id="receiptClock">--:--</span>
                 </div>
 
-                <!-- ACCIONES RÁPIDAS SOLO EN CELULAR DESDE LA BOLETA -->
-                <div class="d-lg-none d-flex gap-2 mb-2">
-                  <button id="receiptScanBtn" type="button" class="btn btn-sm btn-accent flex-fill fw-bold">
+                <div class="d-lg-none d-flex gap-1 mb-2">
+                  <button id="receiptScanBtn" type="button" class="btn btn-xs btn-accent flex-fill fw-bold">
                     <i class="bi bi-upc-scan me-1"></i> Pistolear
                   </button>
-                  <button id="quickPriceBtn" type="button" class="btn btn-sm btn-outline-primary flex-fill fw-bold">
-                    <i class="bi bi-lightning-charge me-1"></i> Venta rápida $
+                  <button id="quickPriceBtn" type="button" class="btn btn-xs btn-outline-primary flex-fill fw-bold">
+                    <i class="bi bi-lightning-charge me-1"></i> Rápida $
                   </button>
                 </div>
 
                 <div id="cartItems" class="cart-items mb-2">
-                  <p class="text-muted text-center py-4 mb-0">Agrega o pistolea productos para comenzar.</p>
-                </div>
-                <div class="small text-muted text-end mb-2" style="font-size:11px;">
-                  Toca precio para descuento · # o g para editar · basura para quitar
+                  <p class="text-muted text-center py-3 mb-0 small">Agrega o pistolea productos.</p>
                 </div>
 
-                <div class="small text-muted border-top pt-2">
-                  <div class="d-flex justify-content-between">
-                    <span>Neto aprox.</span>
-                    <span id="cartNet">$0</span>
-                  </div>
-                  <div class="d-flex justify-content-between">
-                    <span>IVA (19%)</span>
-                    <span id="cartIva">$0</span>
-                  </div>
+                <div class="small text-muted border-top pt-1">
+                  <div class="d-flex justify-content-between"><span>Neto</span><span id="cartNet">$0</span></div>
+                  <div class="d-flex justify-content-between"><span>IVA 19%</span><span id="cartIva">$0</span></div>
                 </div>
 
-                <div class="d-flex justify-content-between align-items-center py-2 border-top mt-2">
-                  <span class="text-muted fw-semibold">Total</span>
-                  <span id="cartTotal" class="fs-3 fw-bolder text-accent">$0</span>
+                <div class="d-flex justify-content-between align-items-center py-1 border-top mt-1">
+                  <span class="text-muted fw-semibold small">Total</span>
+                  <span id="cartTotal" class="fs-4 fw-bolder text-accent">$0</span>
                 </div>
 
-                <label for="payment" class="form-label small text-muted mb-1">Medio de pago</label>
-                <select id="payment" class="form-select bg-white mb-2">
+                <select id="payment" class="form-select form-select-sm bg-white mb-2">
                   <option value="Efectivo">Efectivo</option>
                   <option value="Débito">Débito</option>
                   <option value="Crédito">Crédito</option>
@@ -203,36 +199,35 @@
                 </select>
 
                 <div id="cashChangeBox" class="change-box rounded p-2 mb-2">
-                  <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                  <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
                     <label for="cashGiven" class="small text-muted mb-0">Paga con:</label>
-                    <input id="cashGiven" type="number" min="0" step="100" class="form-control form-control-sm bg-white text-end fw-semibold" style="max-width:130px;" placeholder="$0">
+                    <input id="cashGiven" type="number" min="0" step="100" class="form-control form-control-sm bg-white text-end fw-semibold" style="max-width:120px;" placeholder="$0">
                   </div>
-                  <div class="d-flex gap-1 flex-wrap mb-2">
-                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 quick-cash" data-cash="2000">$2.000</button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 quick-cash" data-cash="5000">$5.000</button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 quick-cash" data-cash="10000">$10.000</button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 quick-cash" data-cash="20000">$20.000</button>
+                  <div class="d-flex gap-1 flex-wrap mb-1">
+                    <button type="button" class="btn btn-xs btn-outline-secondary quick-cash" data-cash="2000">$2k</button>
+                    <button type="button" class="btn btn-xs btn-outline-secondary quick-cash" data-cash="5000">$5k</button>
+                    <button type="button" class="btn btn-xs btn-outline-secondary quick-cash" data-cash="10000">$10k</button>
+                    <button type="button" class="btn btn-xs btn-outline-secondary quick-cash" data-cash="20000">$20k</button>
                   </div>
                   <div class="d-flex justify-content-between align-items-center">
                     <span class="small text-muted">Vuelto:</span>
-                    <strong id="cashChangeOut" class="fs-5 text-indigo">$0</strong>
+                    <strong id="cashChangeOut" class="fs-6 text-indigo">$0</strong>
                   </div>
                 </div>
 
                 <div id="saleCustomerBox" class="mb-2" style="display:none;">
-                  <label for="saleCustomer" class="form-label small text-muted mb-1">Nombre cliente (Por cobrar)</label>
-                  <input id="saleCustomer" class="form-control form-control-sm bg-white" placeholder="Ej: Juan Pérez / Carro esquina">
+                  <input id="saleCustomer" class="form-control form-control-sm bg-white" placeholder="Cliente (Por cobrar)">
                 </div>
 
-                <div class="d-grid gap-2 mt-1">
-                  <button id="sellButton" class="btn btn-accent btn-lg fw-bold" type="button">
+                <div class="d-grid gap-1">
+                  <button id="sellButton" class="btn btn-sm btn-accent fw-bold" type="button">
                     <i class="bi bi-check2-circle me-1"></i> Confirmar venta
                   </button>
-                  <div class="d-flex gap-2">
-                    <button id="printCurrentBtn" class="btn btn-outline-primary flex-grow-1 fw-semibold" type="button">
+                  <div class="d-flex gap-1">
+                    <button id="printCurrentBtn" class="btn btn-xs btn-outline-primary flex-fill fw-semibold" type="button">
                       <i class="bi bi-printer me-1"></i> Imprimir
                     </button>
-                    <button id="clearButton" class="btn btn-outline-secondary flex-grow-1 fw-semibold" type="button">Vaciar</button>
+                    <button id="clearButton" class="btn btn-xs btn-outline-secondary flex-fill fw-semibold" type="button">Vaciar</button>
                   </div>
                 </div>
               </div>
@@ -243,50 +238,157 @@
         <div class="mobile-receipt-bar d-lg-none d-flex justify-content-between align-items-center gap-2">
           <div>
             <div class="small text-muted" id="mobileBarItems">0 ítems</div>
-            <div class="fw-bold text-accent fs-5" id="mobileBarTotal">$0</div>
+            <div class="fw-bold text-accent" id="mobileBarTotal">$0</div>
           </div>
-          <a href="#receiptColumn" id="openMobileReceiptBtn" class="btn btn-accent fw-bold px-3">
+          <a href="#receiptColumn" id="openMobileReceiptBtn" class="btn btn-sm btn-accent fw-bold">
             <i class="bi bi-receipt me-1"></i> Ver boleta
           </a>
         </div>
       </div>
 
-      <!-- TAB 2: PRODUCTOS / EXCEL -->
-      <div class="tab-pane fade" id="tab-products">
-        <div class="card glass-card border-0 mb-4">
-          <div class="card-body">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-              <div>
-                <h5 class="card-title fw-bold mb-0">Agregar / Editar Producto</h5>
-                <small class="text-muted">Sincroniza con <code>Consolidado Precios</code> en Google Sheets</small>
+      <!-- TAB 2: COMPRAS / INGRESO DE STOCK -->
+      <div class="tab-pane fade" id="tab-purchases">
+        <div class="row g-3">
+          <div class="col-lg-5">
+            <div class="card glass-card border-0">
+              <div class="card-body p-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <div>
+                    <h6 class="card-title fw-bold mb-0"><i class="bi bi-bag-plus text-accent me-1"></i> Registrar Compra</h6>
+                    <small class="text-muted">Pistolea o busca para sumar stock o crear</small>
+                  </div>
+                  <span id="purchaseModeBadge" class="badge text-bg-secondary">Esperando código</span>
+                </div>
+
+                <label for="purBarcode" class="form-label small fw-semibold mb-1">Código de barras</label>
+                <div class="input-group input-group-sm mb-2">
+                  <input id="purBarcode" class="form-control bg-white" placeholder="Escanea o escribe código...">
+                  <button id="purScanBtn" class="btn btn-accent fw-semibold" type="button">
+                    <i class="bi bi-upc-scan me-1"></i> Pistolear
+                  </button>
+                </div>
+
+                <form id="purchaseForm" class="vstack gap-2 small">
+                  <div>
+                    <label for="purName" class="form-label fw-semibold mb-1">Nombre producto *</label>
+                    <input id="purName" class="form-control form-control-sm bg-white" required placeholder="Ej: Bebida 1.5L">
+                  </div>
+                  <div class="row g-2">
+                    <div class="col-6">
+                      <label for="purCategory" class="form-label fw-semibold mb-1">Familia</label>
+                      <select id="purCategory" class="form-select form-select-sm bg-white">
+                        <option value="Carnes">Carnes</option>
+                        <option value="Alimentos">Alimentos</option>
+                        <option value="Bebidas">Bebidas</option>
+                        <option value="Aseo">Aseo</option>
+                        <option value="Golosinas">Golosinas</option>
+                        <option value="Otros">Otros</option>
+                      </select>
+                    </div>
+                    <div class="col-6">
+                      <label for="purCurrentStock" class="form-label fw-semibold mb-1">Stock actual</label>
+                      <input id="purCurrentStock" class="form-control form-control-sm bg-light" value="0" readonly>
+                    </div>
+                  </div>
+                  <div class="row g-2">
+                    <div class="col-4">
+                      <label for="purQty" class="form-label fw-semibold mb-1">Cantidad +</label>
+                      <input id="purQty" type="number" min="0.01" step="0.01" class="form-control form-control-sm bg-white fw-bold" required value="1">
+                    </div>
+                    <div class="col-4">
+                      <label for="purCostNet" class="form-label fw-semibold mb-1">Costo Neto</label>
+                      <input id="purCostNet" type="number" min="0" step="1" class="form-control form-control-sm bg-white" value="0">
+                    </div>
+                    <div class="col-4">
+                      <label for="purPrice" class="form-label fw-semibold mb-1">Precio Venta *</label>
+                      <input id="purPrice" type="number" min="1" step="1" class="form-control form-control-sm bg-white" required>
+                    </div>
+                  </div>
+                  <div class="row g-2">
+                    <div class="col-7">
+                      <label for="purSupplier" class="form-label fw-semibold mb-1">Proveedor</label>
+                      <input id="purSupplier" class="form-control form-control-sm bg-white" placeholder="Ej: Distribuidora">
+                    </div>
+                    <div class="col-5">
+                      <label for="purPayment" class="form-label fw-semibold mb-1">Pago</label>
+                      <select id="purPayment" class="form-select form-select-sm bg-white">
+                        <option value="Efectivo">Efectivo</option>
+                        <option value="Transferencia">Transferencia</option>
+                        <option value="Débito">Débito</option>
+                        <option value="Crédito">Crédito</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="change-box rounded p-2 d-flex justify-content-between align-items-center">
+                    <span class="text-muted">Total costo neto:</span>
+                    <strong id="purTotalCost" class="fs-6 text-indigo">$0</strong>
+                  </div>
+
+                  <div class="d-flex gap-1">
+                    <button type="submit" class="btn btn-sm btn-accent fw-bold flex-grow-1">
+                      <i class="bi bi-plus-circle me-1"></i> Ingresar Stock
+                    </button>
+                    <button id="purClearBtn" type="button" class="btn btn-sm btn-outline-secondary">Limpiar</button>
+                  </div>
+                </form>
               </div>
-              <div class="d-flex gap-2">
-                <button id="clearProductFormBtn" class="btn btn-outline-secondary btn-sm fw-semibold" type="button">
-                  <i class="bi bi-x-circle me-1"></i> Limpiar
-                </button>
-                <button id="syncFromSheetBtn" class="btn btn-outline-primary btn-sm fw-semibold" type="button">
-                  <i class="bi bi-arrow-repeat me-1"></i> Actualizar desde Excel
+            </div>
+          </div>
+
+          <div class="col-lg-7">
+            <div class="card glass-card border-0">
+              <div class="card-body p-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <h6 class="card-title fw-bold mb-0">Historial de Compras</h6>
+                  <span id="purchasesCountBadge" class="badge rounded-pill badge-soft-indigo">0</span>
+                </div>
+                <div class="table-responsive">
+                  <table class="table table-hover align-middle mb-0 small">
+                    <thead>
+                      <tr><th>Fecha</th><th>Producto</th><th class="text-end">Cant.</th><th class="text-end">Costo Neto</th><th>Proveedor</th></tr>
+                    </thead>
+                    <tbody id="purchasesHistoryBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: PRODUCTOS / EXCEL -->
+      <div class="tab-pane fade" id="tab-products">
+        <div class="card glass-card border-0 mb-3">
+          <div class="card-body p-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+              <div>
+                <h6 class="card-title fw-bold mb-0">Agregar / Editar Producto</h6>
+                <small class="text-muted">Sincroniza con <code>Consolidado Precios</code></small>
+              </div>
+              <div class="d-flex gap-1">
+                <button id="clearProductFormBtn" class="btn btn-xs btn-outline-secondary fw-semibold" type="button">Limpiar</button>
+                <button id="syncFromSheetBtn" class="btn btn-xs btn-outline-primary fw-semibold" type="button">
+                  <i class="bi bi-arrow-repeat me-1"></i> Excel
                 </button>
               </div>
             </div>
 
-            <form id="productForm" class="row g-3">
+            <form id="productForm" class="row g-2 small">
               <div class="col-md-4">
-                <label class="form-label small fw-semibold">Código de barras</label>
-                <div class="input-group">
+                <label class="form-label fw-semibold mb-1">Código de barras</label>
+                <div class="input-group input-group-sm">
                   <input id="pId" class="form-control bg-white" placeholder="Ej: 7801234567890">
-                  <button id="pScanCodeBtn" class="btn btn-outline-primary" type="button" title="Pistolear código para este producto">
-                    <i class="bi bi-upc-scan"></i>
-                  </button>
+                  <button id="pScanCodeBtn" class="btn btn-outline-primary" type="button"><i class="bi bi-upc-scan"></i></button>
                 </div>
               </div>
               <div class="col-md-5">
-                <label class="form-label small fw-semibold">Descripción *</label>
-                <input id="pName" class="form-control bg-white" required>
+                <label class="form-label fw-semibold mb-1">Descripción *</label>
+                <input id="pName" class="form-control form-control-sm bg-white" required>
               </div>
               <div class="col-md-3">
-                <label class="form-label small fw-semibold">Categoría / Familia</label>
-                <select id="pCategory" class="form-select bg-white">
+                <label class="form-label fw-semibold mb-1">Familia</label>
+                <select id="pCategory" class="form-select form-select-sm bg-white">
                   <option value="Carnes">Carnes</option>
                   <option value="Alimentos">Alimentos</option>
                   <option value="Aseo">Aseo</option>
@@ -296,43 +398,38 @@
                 </select>
               </div>
               <div class="col-6 col-md-3">
-                <label class="form-label small fw-semibold">Stock (u. o kg) *</label>
-                <input id="pStock" type="number" min="0" step="0.01" class="form-control bg-white" required>
+                <label class="form-label fw-semibold mb-1">Stock *</label>
+                <input id="pStock" type="number" min="0" step="0.01" class="form-control form-control-sm bg-white" required>
               </div>
               <div class="col-6 col-md-3">
-                <label class="form-label small fw-semibold">Costo Unit. Neto</label>
-                <input id="pCostNet" type="number" min="0" step="1" class="form-control bg-white">
+                <label class="form-label fw-semibold mb-1">Costo Neto</label>
+                <input id="pCostNet" type="number" min="0" step="1" class="form-control form-control-sm bg-white">
               </div>
               <div class="col-6 col-md-3">
-                <label class="form-label small fw-semibold">Precio Venta (u. o /kg) *</label>
-                <input id="pPrice" type="number" min="0" step="1" class="form-control bg-white" required>
+                <label class="form-label fw-semibold mb-1">Precio Venta *</label>
+                <input id="pPrice" type="number" min="0" step="1" class="form-control form-control-sm bg-white" required>
               </div>
               <div class="col-6 col-md-3 d-flex align-items-end">
-                <button id="saveProductBtn" type="submit" class="btn btn-accent w-100 fw-bold">
-                  <i class="bi bi-cloud-upload me-1"></i> Guardar
-                </button>
+                <button id="saveProductBtn" type="submit" class="btn btn-sm btn-accent w-100 fw-bold">Guardar</button>
               </div>
             </form>
           </div>
         </div>
 
-        <div class="card glass-card border-0 mb-4">
-          <div class="card-body">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-              <div>
-                <h5 class="card-title fw-bold mb-0"><i class="bi bi-pencil-square text-indigo me-1"></i> Catálogo editable (códigos, costos y márgenes)</h5>
-                <small class="text-muted">Filtra sin código o sin stock, edita o elimina agotados</small>
-              </div>
-              <div class="d-flex flex-wrap gap-2">
-                <div class="form-check form-switch d-flex align-items-center gap-2 mb-0">
+        <div class="card glass-card border-0 mb-3">
+          <div class="card-body p-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+              <h6 class="card-title fw-bold mb-0">Catálogo editable</h6>
+              <div class="d-flex flex-wrap gap-2 align-items-center">
+                <div class="form-check form-switch mb-0 small">
                   <input class="form-check-input" type="checkbox" id="onlyMissingBarcode">
-                  <label class="form-check-label small fw-semibold" for="onlyMissingBarcode">Solo sin código</label>
+                  <label class="form-check-label" for="onlyMissingBarcode">Sin código</label>
                 </div>
-                <div class="form-check form-switch d-flex align-items-center gap-2 mb-0">
+                <div class="form-check form-switch mb-0 small">
                   <input class="form-check-input" type="checkbox" id="onlyOutOfStock">
-                  <label class="form-check-label small fw-semibold" for="onlyOutOfStock">Solo sin stock</label>
+                  <label class="form-check-label" for="onlyOutOfStock">Sin stock</label>
                 </div>
-                <input id="catalogSearch" type="search" class="form-control form-control-sm bg-white" style="width: 220px;" placeholder="Buscar producto...">
+                <input id="catalogSearch" type="search" class="form-control form-control-sm bg-white" style="width: 190px;" placeholder="Buscar...">
               </div>
             </div>
             <div id="catalogTableWrap" class="table-responsive"></div>
@@ -340,143 +437,53 @@
         </div>
 
         <div class="card glass-card border-0">
-          <div class="card-body">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-              <div>
-                <h5 class="card-title fw-bold mb-0"><i class="bi bi-exclamation-triangle text-amber me-1"></i> Stock crítico (≤ 2)</h5>
-                <small class="text-muted">Lista rápida para reposición y compras</small>
-              </div>
-              <button id="copyRestockBtn" class="btn btn-sm btn-accent fw-semibold" type="button">
-                <i class="bi bi-whatsapp me-1"></i> Copiar lista para WhatsApp
-              </button>
+          <div class="card-body p-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 class="card-title fw-bold mb-0">Stock crítico (≤ 2)</h6>
+              <button id="copyRestockBtn" class="btn btn-xs btn-accent fw-semibold" type="button">Copiar WhatsApp</button>
             </div>
             <div id="lowStockList" class="table-responsive"></div>
           </div>
         </div>
       </div>
 
-      <!-- TAB 3: FINANZAS & F29 -->
+      <!-- TAB 4: FINANZAS & F29 -->
       <div class="tab-pane fade" id="tab-finance">
-        <div class="row g-3 mb-3">
-          <div class="col-6 col-md-4 col-xl-2">
-            <div class="kpi-widget kpi-emerald" role="button" data-widget="f29">
-              <span class="kpi-label">Venta Bruta</span>
-              <div class="kpi-value mt-1" id="finSalesGross">$0</div>
-            </div>
-          </div>
-          <div class="col-6 col-md-4 col-xl-2">
-            <div class="kpi-widget kpi-amber" role="button" data-widget="f29">
-              <span class="kpi-label">IVA Débito</span>
-              <div class="kpi-value mt-1" id="finIvaSale">$0</div>
-            </div>
-          </div>
-          <div class="col-6 col-md-4 col-xl-2">
-            <div class="kpi-widget kpi-indigo" role="button" data-widget="f29">
-              <span class="kpi-label">Costo Neto</span>
-              <div class="kpi-value mt-1" id="finCostNet">$0</div>
-            </div>
-          </div>
-          <div class="col-6 col-md-4 col-xl-2">
-            <div class="kpi-widget kpi-coral" role="button" data-widget="f29">
-              <span class="kpi-label">Gastos Caja</span>
-              <div class="kpi-value mt-1" id="finExpenses">$0</div>
-            </div>
-          </div>
-          <div class="col-6 col-md-4 col-xl-2">
-            <div class="kpi-widget kpi-amber" role="button" data-widget="f29">
-              <span class="kpi-label">F29 Estimado</span>
-              <div class="kpi-value mt-1" id="finF29">$0</div>
-            </div>
-          </div>
-          <div class="col-6 col-md-4 col-xl-2">
-            <div class="kpi-widget kpi-emerald" role="button" data-widget="split">
-              <span class="kpi-label">Utilidad Neta</span>
-              <div class="kpi-value mt-1" id="finProfit">$0</div>
-            </div>
-          </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6 col-md-4 col-xl-2"><div class="kpi-widget kpi-emerald p-2" role="button" data-widget="f29"><span class="kpi-label">Venta Bruta</span><div class="kpi-value mt-1" id="finSalesGross">$0</div></div></div>
+          <div class="col-6 col-md-4 col-xl-2"><div class="kpi-widget kpi-amber p-2" role="button" data-widget="f29"><span class="kpi-label">IVA Débito</span><div class="kpi-value mt-1" id="finIvaSale">$0</div></div></div>
+          <div class="col-6 col-md-4 col-xl-2"><div class="kpi-widget kpi-indigo p-2" role="button" data-widget="f29"><span class="kpi-label">Costo Neto</span><div class="kpi-value mt-1" id="finCostNet">$0</div></div></div>
+          <div class="col-6 col-md-4 col-xl-2"><div class="kpi-widget kpi-coral p-2" role="button" data-widget="f29"><span class="kpi-label">Gastos Caja</span><div class="kpi-value mt-1" id="finExpenses">$0</div></div></div>
+          <div class="col-6 col-md-4 col-xl-2"><div class="kpi-widget kpi-amber p-2" role="button" data-widget="f29"><span class="kpi-label">F29 Est.</span><div class="kpi-value mt-1" id="finF29">$0</div></div></div>
+          <div class="col-6 col-md-4 col-xl-2"><div class="kpi-widget kpi-emerald p-2" role="button" data-widget="split"><span class="kpi-label">Utilidad</span><div class="kpi-value mt-1" id="finProfit">$0</div></div></div>
         </div>
 
-        <div class="row g-3 mb-4">
-          <div class="col-md-4">
-            <div class="kpi-widget kpi-emerald" role="button" data-widget="split">
-              <span class="kpi-label">60% Utilidad Neta (disp.)</span>
-              <div class="kpi-value mt-1" id="dist60">$0</div>
-            </div>
-          </div>
-          <div class="col-md-4">
-            <div class="kpi-widget kpi-indigo" role="button" data-widget="split">
-              <span class="kpi-label">20% Agua y Luz (disp.)</span>
-              <div class="kpi-value mt-1" id="dist20a">$0</div>
-            </div>
-          </div>
-          <div class="col-md-4">
-            <div class="kpi-widget kpi-amber" role="button" data-widget="split">
-              <span class="kpi-label">20% Petróleo (disp.)</span>
-              <div class="kpi-value mt-1" id="dist20b">$0</div>
-            </div>
-          </div>
+        <div class="row g-2 mb-3">
+          <div class="col-md-4"><div class="kpi-widget kpi-emerald p-2" role="button" data-widget="split"><span class="kpi-label">60% Utilidad</span><div class="kpi-value mt-1" id="dist60">$0</div></div></div>
+          <div class="col-md-4"><div class="kpi-widget kpi-indigo p-2" role="button" data-widget="split"><span class="kpi-label">20% Agua/Luz</span><div class="kpi-value mt-1" id="dist20a">$0</div></div></div>
+          <div class="col-md-4"><div class="kpi-widget kpi-amber p-2" role="button" data-widget="split"><span class="kpi-label">20% Petróleo</span><div class="kpi-value mt-1" id="dist20b">$0</div></div></div>
         </div>
 
-        <div class="row g-3">
-          <div class="col-md-6 col-xl-3">
-            <div class="card glass-card border-0 h-100">
-              <div class="card-body p-3">
-                <h6 class="fw-bold small text-muted mb-2">Categoría (clic filtra)</h6>
-                <div class="chart-box chart-box-sm"><canvas id="chartCategory"></canvas></div>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-6 col-xl-3">
-            <div class="card glass-card border-0 h-100">
-              <div class="card-body p-3">
-                <h6 class="fw-bold small text-muted mb-2">Medio de pago</h6>
-                <div class="chart-box"><canvas id="chartPayment"></canvas></div>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-6 col-xl-3">
-            <div class="card glass-card border-0 h-100">
-              <div class="card-body p-3">
-                <h6 class="fw-bold small text-muted mb-2">Ventas por día</h6>
-                <div class="chart-box"><canvas id="chartByDay"></canvas></div>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-6 col-xl-3">
-            <div class="card glass-card border-0 h-100">
-              <div class="card-body p-3">
-                <h6 class="fw-bold small text-muted mb-2">Ventas por hora</h6>
-                <div class="chart-box"><canvas id="chartByHour"></canvas></div>
-              </div>
-            </div>
-          </div>
+        <div class="row g-2">
+          <div class="col-md-6 col-xl-3"><div class="card glass-card border-0 h-100"><div class="card-body p-2"><div class="chart-box chart-box-sm"><canvas id="chartCategory"></canvas></div></div></div></div>
+          <div class="col-md-6 col-xl-3"><div class="card glass-card border-0 h-100"><div class="card-body p-2"><div class="chart-box"><canvas id="chartPayment"></canvas></div></div></div></div>
+          <div class="col-md-6 col-xl-3"><div class="card glass-card border-0 h-100"><div class="card-body p-2"><div class="chart-box"><canvas id="chartByDay"></canvas></div></div></div></div>
+          <div class="col-md-6 col-xl-3"><div class="card glass-card border-0 h-100"><div class="card-body p-2"><div class="chart-box"><canvas id="chartByHour"></canvas></div></div></div></div>
         </div>
 
-        <div class="card glass-card border-0 mt-3">
+        <div class="card glass-card border-0 mt-2">
           <div class="card-body p-3">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-              <div>
-                <h6 class="fw-bold mb-0"><i class="bi bi-trophy text-amber me-1"></i> Top productos más vendidos</h6>
-                <small class="text-muted">Unidades/kg, ganancia neta estimada y stock actual</small>
-              </div>
-              <select id="topOrderBy" class="form-select form-select-sm bg-white" style="width: auto;">
-                <option value="profit">Ordenar por ganancia</option>
-                <option value="qty">Ordenar por cantidad</option>
-                <option value="revenue">Ordenar por venta</option>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 class="fw-bold mb-0">Top productos</h6>
+              <select id="topOrderBy" class="form-select form-select-sm bg-white" style="width:auto;">
+                <option value="profit">Ganancia</option>
+                <option value="qty">Cantidad</option>
+                <option value="revenue">Venta</option>
               </select>
             </div>
             <div class="table-responsive">
               <table class="table table-hover align-middle mb-0 small">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>Producto</th>
-                    <th class="text-end">Vendidos</th>
-                    <th class="text-end">Venta</th>
-                    <th class="text-end">Ganancia neta</th>
-                    <th class="text-end">Stock</th>
-                  </tr>
-                </thead>
+                <thead><tr><th>#</th><th>Producto</th><th class="text-end">Vendidos</th><th class="text-end">Venta</th><th class="text-end">Ganancia</th><th class="text-end">Stock</th></tr></thead>
                 <tbody id="topProductsBody"></tbody>
               </table>
             </div>
@@ -484,45 +491,35 @@
         </div>
       </div>
 
-      <!-- TAB 4: HISTORIAL EDITABLE + FILTRO POR FECHA -->
+      <!-- TAB 5: HISTORIAL -->
       <div class="tab-pane fade" id="tab-history">
         <div class="card glass-card border-0">
-          <div class="card-body">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div class="card-body p-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
               <div>
-                <h5 class="card-title fw-bold mb-0">Últimas ventas (editable)</h5>
-                <small class="text-muted" id="historySummary">Mostrando todas las ventas</small>
+                <h6 class="card-title fw-bold mb-0">Ventas (editable)</h6>
+                <small class="text-muted" id="historySummary">Todas las ventas</small>
               </div>
-              <div class="d-flex align-items-center gap-2">
+              <div class="d-flex gap-1">
                 <span id="receivableBadge" class="badge text-bg-danger">0 por cobrar</span>
                 <span id="pendingCount" class="badge text-bg-warning text-dark">0 pendientes</span>
               </div>
             </div>
-
-            <div class="filter-bar rounded p-3 mb-3">
+            <div class="filter-bar rounded p-2 mb-2">
               <div class="row g-2 align-items-end">
-                <div class="col-6 col-md-3">
-                  <label for="histDateFrom" class="form-label small fw-semibold mb-1">Desde</label>
-                  <input id="histDateFrom" type="date" class="form-control form-control-sm bg-white">
-                </div>
-                <div class="col-6 col-md-3">
-                  <label for="histDateTo" class="form-label small fw-semibold mb-1">Hasta</label>
-                  <input id="histDateTo" type="date" class="form-control form-control-sm bg-white">
-                </div>
+                <div class="col-6 col-md-3"><input id="histDateFrom" type="date" class="form-control form-control-sm bg-white"></div>
+                <div class="col-6 col-md-3"><input id="histDateTo" type="date" class="form-control form-control-sm bg-white"></div>
                 <div class="col-12 col-md-6 d-flex flex-wrap gap-1">
-                  <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" data-range="today">Hoy</button>
-                  <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" data-range="yesterday">Ayer</button>
-                  <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" data-range="7d">7 días</button>
-                  <button type="button" class="btn btn-sm btn-outline-secondary" id="clearHistoryFilterBtn">Todas</button>
+                  <button type="button" class="btn btn-xs btn-outline-primary" data-range="today">Hoy</button>
+                  <button type="button" class="btn btn-xs btn-outline-primary" data-range="yesterday">Ayer</button>
+                  <button type="button" class="btn btn-xs btn-outline-primary" data-range="7d">7 días</button>
+                  <button type="button" class="btn btn-xs btn-outline-secondary" id="clearHistoryFilterBtn">Todas</button>
                 </div>
               </div>
             </div>
-
             <div class="table-responsive">
-              <table class="table table-hover align-middle mb-0">
-                <thead>
-                  <tr><th>Fecha</th><th>Detalle</th><th>Pago</th><th>Total</th><th>Estado</th><th>Acciones</th></tr>
-                </thead>
+              <table class="table table-hover align-middle mb-0 small">
+                <thead><tr><th>Fecha</th><th>Detalle</th><th>Pago</th><th>Total</th><th>Estado</th><th>Acciones</th></tr></thead>
                 <tbody id="salesHistory"></tbody>
               </table>
             </div>
@@ -530,111 +527,56 @@
         </div>
       </div>
 
-      <!-- TAB 5: APERTURA / CIERRE DE CAJA -->
+      <!-- TAB 6: CAJA -->
       <div class="tab-pane fade" id="tab-cash">
-        <div class="row g-4">
+        <div class="row g-3">
           <div class="col-lg-5">
             <div class="card glass-card border-0">
-              <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                  <h5 class="card-title fw-bold mb-0"><i class="bi bi-safe2 text-accent me-1"></i> Control de Caja</h5>
+              <div class="card-body p-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <h6 class="card-title fw-bold mb-0">Control de Caja</h6>
                   <span id="cashStatusBadge" class="badge text-bg-secondary">Cerrada</span>
                 </div>
-
                 <div id="openCashBox">
-                  <p class="text-muted small">Ingresa el fondo inicial de efectivo para comenzar el turno.</p>
-                  <div class="mb-3">
-                    <label for="openAmount" class="form-label small fw-semibold">Fondo inicial (CLP)</label>
-                    <input id="openAmount" type="number" min="0" step="100" class="form-control form-control-lg bg-white" placeholder="Ej: 20000">
-                  </div>
-                  <div class="mb-3">
-                    <label for="openNote" class="form-label small fw-semibold">Observación (opcional)</label>
-                    <input id="openNote" class="form-control bg-white" placeholder="Ej: Turno mañana">
-                  </div>
-                  <button id="openCashBtn" class="btn btn-accent btn-lg w-100 fw-bold" type="button">
-                    <i class="bi bi-unlock me-1"></i> Abrir Caja
-                  </button>
+                  <input id="openAmount" type="number" min="0" step="100" class="form-control form-control-sm bg-white mb-2" placeholder="Fondo inicial (CLP)">
+                  <input id="openNote" class="form-control form-control-sm bg-white mb-2" placeholder="Observación">
+                  <button id="openCashBtn" class="btn btn-sm btn-accent w-100 fw-bold" type="button">Abrir Caja</button>
                 </div>
-
-                <div id="closeCashBox" style="display:none;">
-                  <div class="vstack gap-2 mb-3 small">
-                    <div class="d-flex justify-content-between"><span class="text-muted">Apertura</span><span id="cashOpenedAt">-</span></div>
-                    <div class="d-flex justify-content-between"><span class="text-muted">Fondo inicial</span><strong id="cashOpeningVal">$0</strong></div>
-                    <div class="d-flex justify-content-between"><span class="text-muted">Ventas en Efectivo</span><strong class="text-accent" id="cashSalesCash">$0</strong></div>
-                    <div class="d-flex justify-content-between"><span class="text-muted">Ingresos extra (+)</span><strong class="text-success" id="cashMovIn">$0</strong></div>
-                    <div class="d-flex justify-content-between"><span class="text-muted">Gastos / Retiros (−)</span><strong class="text-danger" id="cashMovOut">$0</strong></div>
-                    <div class="d-flex justify-content-between"><span class="text-muted">Otros medios (Déb/Créd/Transf)</span><strong class="text-indigo" id="cashSalesOther">$0</strong></div>
-                    <hr class="my-1">
-                    <div class="d-flex justify-content-between fs-6"><span>Efectivo esperado en caja</span><strong class="text-amber" id="cashExpected">$0</strong></div>
+                <div id="closeCashBox" style="display:none;" class="small">
+                  <div class="vstack gap-1 mb-2">
+                    <div class="d-flex justify-content-between"><span>Apertura</span><span id="cashOpenedAt">-</span></div>
+                    <div class="d-flex justify-content-between"><span>Inicial</span><strong id="cashOpeningVal">$0</strong></div>
+                    <div class="d-flex justify-content-between"><span>Efectivo</span><strong class="text-accent" id="cashSalesCash">$0</strong></div>
+                    <div class="d-flex justify-content-between"><span>Ingresos</span><strong class="text-success" id="cashMovIn">$0</strong></div>
+                    <div class="d-flex justify-content-between"><span>Retiros</span><strong class="text-danger" id="cashMovOut">$0</strong></div>
+                    <div class="d-flex justify-content-between"><span>Otros</span><strong class="text-indigo" id="cashSalesOther">$0</strong></div>
+                    <div class="d-flex justify-content-between border-top pt-1"><span>Esperado</span><strong class="text-amber" id="cashExpected">$0</strong></div>
                   </div>
-
-                  <div class="mb-3">
-                    <label for="closeCounted" class="form-label small fw-semibold">Efectivo real contado (CLP)</label>
-                    <input id="closeCounted" type="number" min="0" step="10" class="form-control form-control-lg bg-white" placeholder="Ingresa el total contado">
-                  </div>
-
-                  <div id="cashDiffBox" class="alert alert-secondary py-2 px-3 small d-flex justify-content-between mb-3">
-                    <span>Diferencia:</span>
-                    <strong id="cashDiff">$0</strong>
-                  </div>
-
-                  <div class="mb-3">
-                    <label for="closeNote" class="form-label small fw-semibold">Observación de cierre (opcional)</label>
-                    <input id="closeNote" class="form-control bg-white" placeholder="Ej: Todo cuadrado">
-                  </div>
-
-                  <button id="closeCashBtn" class="btn btn-warning btn-lg w-100 fw-bold text-dark" type="button">
-                    <i class="bi bi-lock me-1"></i> Cerrar Caja
-                  </button>
+                  <input id="closeCounted" type="number" min="0" step="10" class="form-control form-control-sm bg-white mb-2" placeholder="Efectivo contado">
+                  <div id="cashDiffBox" class="alert alert-secondary py-1 px-2 small d-flex justify-content-between mb-2"><span>Diferencia:</span><strong id="cashDiff">$0</strong></div>
+                  <input id="closeNote" class="form-control form-control-sm bg-white mb-2" placeholder="Observación cierre">
+                  <button id="closeCashBtn" class="btn btn-sm btn-warning w-100 fw-bold text-dark" type="button">Cerrar Caja</button>
                 </div>
-
-                <div id="cashMovementFormBox" class="mt-4 pt-3 border-top" style="display:none;">
-                  <h6 class="fw-bold mb-2"><i class="bi bi-arrow-left-right text-amber me-1"></i> Ingresar o Sacar Dinero</h6>
-                  <div class="row g-2">
-                    <div class="col-5">
-                      <select id="movType" class="form-select form-select-sm bg-white">
-                        <option value="out">− Sacar (Gasto)</option>
-                        <option value="in">+ Agregar dinero</option>
-                      </select>
-                    </div>
-                    <div class="col-7">
-                      <select id="movCategory" class="form-select form-select-sm bg-white">
-                        <option value="Insumos">Insumos / Mercadería</option>
-                        <option value="Petroleo">Petróleo / Bencina</option>
-                        <option value="Servicios">Agua / Luz / Gas</option>
-                        <option value="Sencillo">Sencillo / Cambio</option>
-                        <option value="Otro">Otro gasto/ingreso</option>
-                      </select>
-                    </div>
-                    <div class="col-5">
-                      <input id="movAmount" type="number" min="1" step="10" class="form-control form-control-sm bg-white" placeholder="Monto $">
-                    </div>
-                    <div class="col-7">
-                      <input id="movNote" class="form-control form-control-sm bg-white" placeholder="Motivo (ej: Gas 15kg)">
-                    </div>
-                    <div class="col-12">
-                      <button id="addCashMovBtn" type="button" class="btn btn-sm btn-outline-warning w-100 fw-bold text-dark">
-                        <i class="bi bi-plus-circle me-1"></i> Registrar movimiento
-                      </button>
-                    </div>
+                <div id="cashMovementFormBox" class="mt-3 pt-2 border-top" style="display:none;">
+                  <div class="row g-1 small">
+                    <div class="col-5"><select id="movType" class="form-select form-select-sm bg-white"><option value="out">− Gasto</option><option value="in">+ Ingreso</option></select></div>
+                    <div class="col-7"><select id="movCategory" class="form-select form-select-sm bg-white"><option value="Insumos">Insumos</option><option value="Petroleo">Petróleo</option><option value="Servicios">Servicios</option><option value="Sencillo">Sencillo</option><option value="Otro">Otro</option></select></div>
+                    <div class="col-5"><input id="movAmount" type="number" min="1" class="form-control form-control-sm bg-white" placeholder="Monto"></div>
+                    <div class="col-7"><input id="movNote" class="form-control form-control-sm bg-white" placeholder="Motivo"></div>
+                    <div class="col-12"><button id="addCashMovBtn" type="button" class="btn btn-xs btn-outline-warning w-100 fw-bold text-dark">Registrar</button></div>
                   </div>
                   <div id="activeMovementsList" class="vstack gap-1 mt-2 small"></div>
                 </div>
               </div>
             </div>
           </div>
-
           <div class="col-lg-7">
             <div class="card glass-card border-0">
-              <div class="card-body">
-                <h5 class="card-title fw-bold mb-3">Historial de Aperturas y Cierres</h5>
+              <div class="card-body p-3">
+                <h6 class="card-title fw-bold mb-2">Historial de Cierres</h6>
                 <div class="table-responsive">
                   <table class="table table-hover align-middle mb-0 small">
-                    <thead>
-                      <tr>
-                        <th>Apertura</th><th>Cierre</th><th>Inicial</th><th>Esperado</th><th>Contado</th><th>Diferencia</th>
-                      </tr>
-                    </thead>
+                    <thead><tr><th>Apertura</th><th>Cierre</th><th>Inicial</th><th>Esperado</th><th>Contado</th><th>Dif.</th></tr></thead>
                     <tbody id="cashHistoryBody"></tbody>
                   </table>
                 </div>
@@ -646,217 +588,76 @@
     </div>
   </main>
 
-  <!-- TICKET TÉRMICO -->
   <div id="printTicket" class="print-only"></div>
 
-  <!-- MODAL VENTA RÁPIDA POR PRECIO (CELULAR - ENCIMA DE BOLETA) -->
+  <!-- MODALES -->
   <div class="modal fade no-print" id="quickSaleModal" tabindex="-1" style="z-index: 1080;">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
       <div class="modal-content glass-card">
-        <div class="modal-header">
-          <h5 class="modal-title fw-bold"><i class="bi bi-lightning-charge text-accent me-1"></i> Venta rápida por precio</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-        </div>
+        <div class="modal-header py-2"><h6 class="modal-title fw-bold">Venta rápida $</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
         <form id="quickSaleForm">
-          <div class="modal-body">
-            <label for="quickPriceInput" class="form-label small fw-semibold">Precio (CLP) *</label>
-            <input id="quickPriceInput" type="number" min="1" step="10" class="form-control form-control-lg bg-white mb-3" required placeholder="Ej: 1500">
-            <div class="row g-2">
-              <div class="col-7">
-                <label for="quickNameInput" class="form-label small fw-semibold">Descripción (opcional)</label>
-                <input id="quickNameInput" class="form-control bg-white" placeholder="Venta rápida">
-              </div>
-              <div class="col-5">
-                <label for="quickCatInput" class="form-label small fw-semibold">Familia</label>
-                <select id="quickCatInput" class="form-select bg-white">
-                  <option value="Otros">Otros</option>
-                  <option value="Alimentos">Alimentos</option>
-                  <option value="Bebidas">Bebidas</option>
-                  <option value="Carnes">Carnes</option>
-                  <option value="Aseo">Aseo</option>
-                  <option value="Golosinas">Golosinas</option>
-                </select>
-              </div>
-            </div>
+          <div class="modal-body p-3">
+            <input id="quickPriceInput" type="number" min="1" class="form-control form-control-sm bg-white mb-2" required placeholder="Precio $">
+            <input id="quickNameInput" class="form-control form-control-sm bg-white mb-2" placeholder="Descripción">
+            <select id="quickCatInput" class="form-select form-select-sm bg-white"><option value="Otros">Otros</option><option value="Alimentos">Alimentos</option><option value="Bebidas">Bebidas</option><option value="Carnes">Carnes</option><option value="Aseo">Aseo</option><option value="Golosinas">Golosinas</option></select>
           </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-            <button type="submit" class="btn btn-accent fw-bold">Agregar a la boleta</button>
-          </div>
+          <div class="modal-footer py-2"><button type="submit" class="btn btn-sm btn-accent fw-bold">Agregar</button></div>
         </form>
       </div>
     </div>
   </div>
 
-  <!-- MODAL ALTA RÁPIDA SI EL CÓDIGO NO EXISTE (CELULAR - ENCIMA DE BOLETA) -->
   <div class="modal fade no-print" id="quickCreateProductModal" tabindex="-1" style="z-index: 1085;">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content glass-card">
-        <div class="modal-header">
-          <h5 class="modal-title fw-bold"><i class="bi bi-plus-circle text-indigo me-1"></i> Producto no encontrado</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-        </div>
+        <div class="modal-header py-2"><h6 class="modal-title fw-bold">Producto no encontrado</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
         <form id="quickCreateProductForm">
-          <div class="modal-body">
-            <div class="mb-2">
-              <label for="qcCode" class="form-label small fw-semibold">Código</label>
-              <input id="qcCode" class="form-control bg-light" readonly>
-            </div>
-            <div class="mb-2">
-              <label for="qcName" class="form-label small fw-semibold">Nombre *</label>
-              <input id="qcName" class="form-control bg-white" required placeholder="Ej: Bebida 1.5L">
-            </div>
+          <div class="modal-body p-3 small">
+            <input id="qcCode" class="form-control form-control-sm bg-light mb-2" readonly>
+            <input id="qcName" class="form-control form-control-sm bg-white mb-2" required placeholder="Nombre *">
             <div class="row g-2">
-              <div class="col-6">
-                <label for="qcCategory" class="form-label small fw-semibold">Familia</label>
-                <select id="qcCategory" class="form-select bg-white">
-                  <option value="Alimentos">Alimentos</option>
-                  <option value="Bebidas">Bebidas</option>
-                  <option value="Carnes">Carnes</option>
-                  <option value="Aseo">Aseo</option>
-                  <option value="Golosinas">Golosinas</option>
-                  <option value="Otros">Otros</option>
-                </select>
-              </div>
-              <div class="col-6">
-                <label for="qcPrice" class="form-label small fw-semibold">Precio venta *</label>
-                <input id="qcPrice" type="number" min="1" step="1" class="form-control bg-white" required>
-              </div>
-              <div class="col-6">
-                <label for="qcStock" class="form-label small fw-semibold">Stock inicial</label>
-                <input id="qcStock" type="number" min="0" step="0.01" class="form-control bg-white" value="1">
-              </div>
-              <div class="col-6">
-                <label for="qcCostNet" class="form-label small fw-semibold">Costo neto</label>
-                <input id="qcCostNet" type="number" min="0" step="1" class="form-control bg-white" value="0">
-              </div>
+              <div class="col-6"><select id="qcCategory" class="form-select form-select-sm bg-white"><option value="Alimentos">Alimentos</option><option value="Bebidas">Bebidas</option><option value="Carnes">Carnes</option><option value="Aseo">Aseo</option><option value="Golosinas">Golosinas</option><option value="Otros">Otros</option></select></div>
+              <div class="col-6"><input id="qcPrice" type="number" min="1" class="form-control form-control-sm bg-white" required placeholder="Precio *"></div>
+              <div class="col-6"><input id="qcStock" type="number" min="0" step="0.01" class="form-control form-control-sm bg-white" value="1"></div>
+              <div class="col-6"><input id="qcCostNet" type="number" min="0" class="form-control form-control-sm bg-white" value="0"></div>
             </div>
           </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-            <button type="submit" class="btn btn-accent fw-bold">Guardar y agregar</button>
-          </div>
+          <div class="modal-footer py-2"><button type="submit" class="btn btn-sm btn-accent fw-bold">Guardar y agregar</button></div>
         </form>
       </div>
     </div>
   </div>
 
-  <!-- MODAL VENTA POR GRAMOS (CARNES) -->
   <div class="modal fade no-print" id="weightModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
       <div class="modal-content glass-card">
-        <div class="modal-header">
-          <h5 class="modal-title fw-bold"><i class="bi bi-scales text-accent me-1"></i> <span id="wProductName">Carne</span></h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-        </div>
-        <div class="modal-body">
-          <div class="d-flex justify-content-between small text-muted mb-3">
-            <span>Precio por kg: <strong class="text-accent" id="wPricePerKg">$0</strong></span>
-            <span>Stock disp.: <strong id="wStockKg">0 kg</strong></span>
+        <div class="modal-header py-2"><h6 class="modal-title fw-bold" id="wProductName">Carne</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body p-3 small">
+          <div class="d-flex justify-content-between text-muted mb-2"><span>kg: <strong class="text-accent" id="wPricePerKg">$0</strong></span><span>Stock: <strong id="wStockKg">0 kg</strong></span></div>
+          <div class="row g-2 mb-2">
+            <div class="col-6"><input id="wGrams" type="number" min="1" step="10" class="form-control form-control-sm bg-white" placeholder="Gramos"></div>
+            <div class="col-6"><input id="wMoney" type="number" min="1" step="50" class="form-control form-control-sm bg-white" placeholder="Monto $"></div>
           </div>
-          <div class="row g-2 mb-3">
-            <div class="col-6">
-              <label for="wGrams" class="form-label small fw-semibold">Gramos (g)</label>
-              <input id="wGrams" type="number" min="1" step="10" class="form-control form-control-lg bg-white" placeholder="Ej: 500">
-            </div>
-            <div class="col-6">
-              <label for="wMoney" class="form-label small fw-semibold">O monto en pesos ($)</label>
-              <input id="wMoney" type="number" min="1" step="50" class="form-control form-control-lg bg-white" placeholder="Ej: 3000">
-            </div>
+          <div class="d-flex gap-1 mb-2">
+            <button type="button" class="btn btn-xs btn-outline-primary quick-grams" data-g="250">250g</button>
+            <button type="button" class="btn btn-xs btn-outline-primary quick-grams" data-g="500">500g</button>
+            <button type="button" class="btn btn-xs btn-outline-primary quick-grams" data-g="750">750g</button>
+            <button type="button" class="btn btn-xs btn-outline-primary quick-grams" data-g="1000">1kg</button>
           </div>
-          <div class="d-flex gap-2 flex-wrap mb-3">
-            <button type="button" class="btn btn-sm btn-outline-primary quick-grams" data-g="250">250 g</button>
-            <button type="button" class="btn btn-sm btn-outline-primary quick-grams" data-g="500">500 g</button>
-            <button type="button" class="btn btn-sm btn-outline-primary quick-grams" data-g="750">750 g</button>
-            <button type="button" class="btn btn-sm btn-outline-primary quick-grams" data-g="1000">1 kg</button>
-          </div>
-          <div class="change-box rounded p-3 d-flex justify-content-between align-items-center">
-            <span class="text-muted fw-semibold">Total a cobrar:</span>
-            <strong id="wCalculatedTotal" class="fs-3 text-accent">$0</strong>
-          </div>
+          <div class="change-box rounded p-2 d-flex justify-content-between"><span>Total:</span><strong id="wCalculatedTotal" class="text-accent">$0</strong></div>
         </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-          <button id="confirmWeightBtn" type="button" class="btn btn-accent fw-bold">Agregar a la boleta</button>
-        </div>
+        <div class="modal-footer py-2"><button id="confirmWeightBtn" type="button" class="btn btn-sm btn-accent fw-bold">Agregar</button></div>
       </div>
     </div>
   </div>
 
-  <!-- MODAL BOLETA CELULAR -->
-  <div class="modal fade no-print" id="mobileReceiptModal" tabindex="-1">
-    <div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable">
-      <div class="modal-content glass-card">
-        <div class="modal-header">
-          <h5 class="modal-title fw-bold">Boleta en curso</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-        </div>
-        <div class="modal-body" id="mobileReceiptBody"></div>
-      </div>
-    </div>
-  </div>
+  <div class="modal fade no-print" id="mobileReceiptModal" tabindex="-1"><div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable"><div class="modal-content glass-card"><div class="modal-header py-2"><h6 class="modal-title fw-bold">Boleta</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body p-2" id="mobileReceiptBody"></div></div></div></div>
+  <div class="modal fade no-print" id="widgetModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content glass-card"><div class="modal-header py-2"><h6 class="modal-title fw-bold" id="widgetModalTitle">Detalle</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body p-3 small" id="widgetModalBody"></div></div></div></div>
+  <div class="modal fade no-print" id="scannerModal" tabindex="-1" style="z-index: 1080;"><div class="modal-dialog modal-dialog-centered"><div class="modal-content glass-card"><div class="modal-header py-2"><h6 class="modal-title fw-bold">Pistolear</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body p-3"><div id="reader" class="rounded overflow-hidden"></div><p class="text-muted small text-center mt-2 mb-0" id="scannerStatus">Apunta la cámara.</p></div></div></div></div>
+  <div class="modal fade no-print" id="editSaleModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content glass-card"><div class="modal-header py-2"><h6 class="modal-title fw-bold">Editar venta</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body p-3"><input type="hidden" id="editSaleId"><select id="editSalePayment" class="form-select form-select-sm bg-white mb-2"><option value="Efectivo">Efectivo</option><option value="Débito">Débito</option><option value="Crédito">Crédito</option><option value="Transferencia">Transferencia</option><option value="Por cobrar">Por cobrar</option></select><div id="editSaleItems" class="vstack gap-1"></div></div><div class="modal-footer py-2"><button id="saveEditSale" type="button" class="btn btn-sm btn-accent fw-bold">Guardar</button></div></div></div></div>
 
-  <!-- MODAL WIDGET -->
-  <div class="modal fade no-print" id="widgetModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-      <div class="modal-content glass-card">
-        <div class="modal-header">
-          <h5 class="modal-title fw-bold" id="widgetModalTitle">Detalle</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-        </div>
-        <div class="modal-body" id="widgetModalBody"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL ESCÁNER -->
-  <div class="modal fade no-print" id="scannerModal" tabindex="-1" style="z-index: 1080;">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content glass-card">
-        <div class="modal-header">
-          <h5 class="modal-title fw-bold"><i class="bi bi-upc-scan me-1"></i> Pistolear código</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-        </div>
-        <div class="modal-body">
-          <div id="reader" class="rounded overflow-hidden"></div>
-          <p class="text-muted small text-center mt-2 mb-0" id="scannerStatus">Apunta la cámara al código de barras.</p>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL EDITAR VENTA -->
-  <div class="modal fade no-print" id="editSaleModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content glass-card">
-        <div class="modal-header">
-          <h5 class="modal-title fw-bold">Editar venta</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-        </div>
-        <div class="modal-body">
-          <input type="hidden" id="editSaleId">
-          <label for="editSalePayment" class="form-label small fw-semibold">Medio de pago</label>
-          <select id="editSalePayment" class="form-select bg-white mb-3">
-            <option value="Efectivo">Efectivo</option>
-            <option value="Débito">Débito</option>
-            <option value="Crédito">Crédito</option>
-            <option value="Transferencia">Transferencia</option>
-            <option value="Por cobrar">Por cobrar</option>
-          </select>
-          <div id="editSaleItems" class="vstack gap-2"></div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-          <button id="saveEditSale" type="button" class="btn btn-accent fw-bold">Guardar cambios</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="toast-container position-fixed bottom-0 start-50 translate-middle-x p-3 no-print">
-    <div id="toast" class="toast align-items-center text-bg-dark border-0 shadow" role="alert">
-      <div class="d-flex"><div class="toast-body" id="toastMsg"></div></div>
-    </div>
+  <div class="toast-container position-fixed bottom-0 start-50 translate-middle-x p-2 no-print">
+    <div id="toast" class="toast align-items-center text-bg-dark border-0 shadow" role="alert"><div class="d-flex"><div class="toast-body py-1 small" id="toastMsg"></div></div></div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
