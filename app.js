@@ -33,12 +33,13 @@ let selectedFamily = null;
 let prodPage = 0;
 let pendingWeightProduct = null;
 let editingProductOriginalId = null;
+let purchaseTargetId = null;
 let cloudReady = false;
 let authReady = false;
 let syncing = false;
 let confirmingSale = false;
 let scanLocked = false;
-let scanMode = "cart"; // "cart" | "product-code" | "purchase"
+let scanMode = "cart";
 let html5Qr = null;
 let chartCat = null, chartPay = null, chartByDay = null, chartByHour = null;
 
@@ -166,6 +167,7 @@ function renderProducts() {
   renderFamilyTabs();
   renderCatalogEditor();
   renderLowStock();
+  refreshPurchaseDatalist();
   const q = ($("search").value || "").trim().toLowerCase();
   const drawer = $("familyDrawer");
   const wrap = $("products");
@@ -206,7 +208,7 @@ function renderProducts() {
 $("prevProdPageBtn")?.addEventListener("click", () => { prodPage = Math.max(0, prodPage - 1); renderProducts(); });
 $("nextProdPageBtn")?.addEventListener("click", () => { prodPage++; renderProducts(); });
 
-/* Eliminar producto (visible en todas las filas) */
+/* Eliminar producto */
 async function deleteProductCatalog(id) {
   const prod = products.find(p => String(p.id) === String(id));
   if (!prod) return;
@@ -295,75 +297,193 @@ $("copyRestockBtn")?.addEventListener("click", () => {
   navigator.clipboard?.writeText(low.map(p => `• ${p.name} (${p.stock})`).join("\n")).then(() => notify("Copiado."));
 });
 
-/* Módulo de Compras */
-function updatePurchaseTotal() {
-  const qty = Math.max(0, Number($("purQty")?.value) || 0);
-  const cost = Math.max(0, Number($("purCostNet")?.value) || 0);
-  if ($("purTotalCost")) $("purTotalCost").textContent = money(qty * cost);
+/* Módulo de Compras (búsqueda por código o nombre + editar/sumar stock) */
+function refreshPurchaseDatalist() {
+  const dl = $("purchaseProductList");
+  if (!dl) return;
+  const real = products.filter(p => !p.ephemeral);
+  dl.innerHTML = real
+    .slice(0, 300)
+    .map(p => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)} (${Number(p.stock || 0)})</option>`)
+    .join("");
 }
 
-function lookupPurchaseProduct(code) {
-  const clean = String(code || "").trim();
+function fillPurchaseFormFromProduct(existing) {
+  purchaseTargetId = existing.id;
+  $("purchaseModeBadge").className = "badge text-bg-success";
+  $("purchaseModeBadge").textContent = "Existe (Editar / Sumar)";
+  $("purBarcode").value = existing.id;
+  $("purName").value = existing.name || "";
+  $("purCategory").value = FAMILIES.includes(existing.category) ? existing.category : "Otros";
+  $("purCurrentStock").value = Number(existing.stock || 0);
+  $("purStockMode").value = "add";
+  $("purQty").value = "1";
+  $("purCostNet").value = Number(existing.costNet ?? existing.cost ?? 0);
+  $("purPrice").value = Number(existing.price || 0);
+  if ($("purchaseMatches")) $("purchaseMatches").innerHTML = "";
+  updatePurchaseTotal();
+}
+
+function updatePurchaseTotal() {
+  const mode = $("purStockMode")?.value || "add";
+  const qty = Math.max(0, Number($("purQty")?.value) || 0);
+  const cost = Math.max(0, Number($("purCostNet")?.value) || 0);
+  const baseForCost = mode === "set" ? Math.max(0, Number($("purCurrentStock")?.value) || 0) : qty;
+  if ($("purTotalCost")) $("purTotalCost").textContent = money(baseForCost * cost);
+}
+
+function lookupPurchaseProduct(query) {
+  const clean = String(query || "").trim();
   const badge = $("purchaseModeBadge");
-  if (!clean) { badge.className = "badge text-bg-secondary"; badge.textContent = "Esperando código"; return; }
-  const existing = products.find(p => !p.ephemeral && String(p.id) === clean);
-  if (existing) {
-    badge.className = "badge text-bg-success"; badge.textContent = "Existe (+ Stock)";
-    $("purName").value = existing.name || "";
-    $("purCategory").value = FAMILIES.includes(existing.category) ? existing.category : "Otros";
-    $("purCurrentStock").value = isWeightProduct(existing) ? `${Number(existing.stock || 0).toFixed(2)} kg` : `${Number(existing.stock || 0)} u.`;
-    $("purCostNet").value = Number(existing.costNet ?? existing.cost ?? 0);
-    $("purPrice").value = Number(existing.price || 0);
-  } else {
-    badge.className = "badge text-bg-warning text-dark"; badge.textContent = "Nuevo (Se creará)";
-    $("purName").value = ""; $("purCurrentStock").value = "0 (Nuevo)"; $("purCostNet").value = "0"; $("purPrice").value = "";
+  const matchesWrap = $("purchaseMatches");
+  if (!clean) {
+    purchaseTargetId = null;
+    if (matchesWrap) matchesWrap.innerHTML = "";
+    badge.className = "badge text-bg-secondary";
+    badge.textContent = "Esperando código";
+    return;
   }
-  $("purQty").focus();
+
+  const real = products.filter(p => !p.ephemeral);
+  const byCode = real.find(p => String(p.id).toLowerCase() === clean.toLowerCase());
+  if (byCode) {
+    fillPurchaseFormFromProduct(byCode);
+    notify(`Cargado: ${byCode.name} (Stock: ${Number(byCode.stock || 0)})`);
+    return;
+  }
+
+  const byNameExact = real.find(p => String(p.name || "").trim().toLowerCase() === clean.toLowerCase());
+  if (byNameExact) {
+    fillPurchaseFormFromProduct(byNameExact);
+    notify(`Cargado: ${byNameExact.name} (Stock: ${Number(byNameExact.stock || 0)})`);
+    return;
+  }
+
+  const partial = real
+    .filter(p =>
+      String(p.name || "").toLowerCase().includes(clean.toLowerCase()) ||
+      String(p.id || "").toLowerCase().includes(clean.toLowerCase())
+    )
+    .slice(0, 6);
+
+  if (partial.length === 1) {
+    fillPurchaseFormFromProduct(partial[0]);
+    notify(`Cargado: ${partial[0].name}`);
+    return;
+  }
+
+  if (matchesWrap) {
+    matchesWrap.innerHTML = partial.map(p =>
+      `<button type="button" class="btn btn-xs btn-outline-dark" data-pick-pur="${escapeHTML(p.id)}">${escapeHTML(p.name)} · ${Number(p.stock || 0)}</button>`
+    ).join("");
+    matchesWrap.querySelectorAll("[data-pick-pur]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const found = real.find(x => String(x.id) === String(btn.dataset.pickPur));
+        if (found) fillPurchaseFormFromProduct(found);
+      });
+    });
+  }
+
+  purchaseTargetId = null;
+  badge.className = "badge text-bg-warning text-dark";
+  badge.textContent = partial.length ? "Elige coincidencia o Nuevo" : "Nuevo (Se creará)";
+  if (!$("purName").value.trim() && !/^\d{6,}$/.test(clean)) {
+    $("purName").value = clean;
+  }
   updatePurchaseTotal();
 }
 
 function renderPurchases() {
+  refreshPurchaseDatalist();
   const tbody = $("purchasesHistoryBody");
   if (!tbody) return;
   if ($("purchasesCountBadge")) $("purchasesCountBadge").textContent = purchases.length;
   const list = [...purchases].sort((a, b) => String(b.date).localeCompare(String(a.date)));
   if (!list.length) { tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-3">Sin compras.</td></tr>`; return; }
-  tbody.innerHTML = list.map(p => `<tr><td>${new Date(p.date).toLocaleString("es-CL")}</td><td><strong>${escapeHTML(p.name)}</strong> <small><code>${escapeHTML(p.productId)}</code></small></td><td class="text-end text-success fw-bold">+${p.qty}</td><td class="text-end">${money(p.totalCostNet)}</td><td>${escapeHTML(p.supplier || "-")}</td></tr>`).join("");
+  tbody.innerHTML = list.map(p => `<tr><td>${new Date(p.date).toLocaleString("es-CL")}</td><td><strong>${escapeHTML(p.name)}</strong> <small><code>${escapeHTML(p.productId)}</code></small></td><td class="text-end text-success fw-bold">${p.mode === "set" ? `=${p.qty}` : `+${p.qty}`}</td><td class="text-end">${money(p.totalCostNet)}</td><td>${escapeHTML(p.supplier || "-")}</td></tr>`).join("");
 }
 
 $("purScanBtn")?.addEventListener("click", () => startScanner("purchase", "Pistolea el código de compra..."));
+$("purBarcode")?.addEventListener("input", () => lookupPurchaseProduct($("purBarcode").value));
 $("purBarcode")?.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); lookupPurchaseProduct($("purBarcode").value); } });
-$("purBarcode")?.addEventListener("blur", () => { if ($("purBarcode").value.trim()) lookupPurchaseProduct($("purBarcode").value); });
+$("purStockMode")?.addEventListener("change", updatePurchaseTotal);
+$("purCurrentStock")?.addEventListener("input", updatePurchaseTotal);
 $("purQty")?.addEventListener("input", updatePurchaseTotal);
 $("purCostNet")?.addEventListener("input", updatePurchaseTotal);
-$("purClearBtn")?.addEventListener("click", () => { $("purchaseForm").reset(); $("purBarcode").value = ""; $("purCurrentStock").value = "0"; $("purchaseModeBadge").textContent = "Esperando código"; updatePurchaseTotal(); });
+$("purClearBtn")?.addEventListener("click", () => {
+  purchaseTargetId = null;
+  $("purchaseForm").reset();
+  $("purBarcode").value = "";
+  $("purCurrentStock").value = "0";
+  $("purStockMode").value = "add";
+  if ($("purchaseMatches")) $("purchaseMatches").innerHTML = "";
+  $("purchaseModeBadge").className = "badge text-bg-secondary";
+  $("purchaseModeBadge").textContent = "Esperando código";
+  updatePurchaseTotal();
+});
 
 $("purchaseForm")?.addEventListener("submit", async e => {
   e.preventDefault();
-  const id = $("purBarcode").value.trim() || ("MAN-" + Date.now());
+  const rawCode = $("purBarcode").value.trim();
   const name = $("purName").value.trim();
   const category = $("purCategory").value;
+  const mode = $("purStockMode")?.value || "add";
+  const editedCurrentStock = Math.max(0, Number($("purCurrentStock")?.value) || 0);
   const qty = Math.max(0, Number($("purQty").value) || 0);
   const costNet = Math.max(0, Number($("purCostNet").value) || 0);
   const price = Math.max(0, Number($("purPrice").value) || 0);
-  if (!name || qty <= 0 || price <= 0) return notify("Completa nombre, cantidad y precio.");
+  if (!name || price <= 0) return notify("Completa nombre y precio de venta.");
 
-  const idx = products.findIndex(p => !p.ephemeral && String(p.id) === String(id));
+  const idx = products.findIndex(p => !p.ephemeral && (
+    (purchaseTargetId && String(p.id) === String(purchaseTargetId)) ||
+    String(p.id).toLowerCase() === rawCode.toLowerCase() ||
+    String(p.name || "").trim().toLowerCase() === name.toLowerCase()
+  ));
+
+  const id = idx >= 0
+    ? products[idx].id
+    : (/^\d{4,}$/.test(rawCode) ? rawCode : "MAN-" + Date.now());
+
+  const finalStock = idx >= 0
+    ? (mode === "set" ? editedCurrentStock : editedCurrentStock + qty)
+    : (qty || editedCurrentStock);
+
   const product = idx >= 0
-    ? { ...products[idx], name, category, stock: Number(products[idx].stock || 0) + qty, costNet, costGross: Math.round(costNet * 1.19), price }
-    : { id, name, category, byWeight: category === "Carnes", unit: category === "Carnes" ? "kg" : "u", stock: qty, costNet, costGross: Math.round(costNet * 1.19), price, source: "Compra" };
+    ? { ...products[idx], name, category, stock: finalStock, costNet, costGross: Math.round(costNet * 1.19), price }
+    : { id, name, category, byWeight: category === "Carnes", unit: category === "Carnes" ? "kg" : "u", stock: finalStock, costNet, costGross: Math.round(costNet * 1.19), price, source: "Compra" };
+
   if (idx >= 0) products[idx] = product; else products.push(product);
 
-  const purchase = { id: createId(), date: new Date().toISOString(), productId: id, name, category, qty, costNet, totalCostNet: Math.round(qty * costNet), price, supplier: $("purSupplier").value.trim(), payment: $("purPayment").value };
+  const purchase = {
+    id: createId(),
+    date: new Date().toISOString(),
+    productId: id,
+    name,
+    category,
+    mode,
+    qty: mode === "set" ? finalStock : qty,
+    stockAfter: finalStock,
+    costNet,
+    totalCostNet: Math.round((mode === "set" ? 0 : qty) * costNet),
+    price,
+    supplier: $("purSupplier").value.trim(),
+    payment: $("purPayment").value
+  };
+
   purchases.push(purchase);
   await localSet("products", products.filter(p => !p.ephemeral));
   await localSet("purchases", purchases);
-  if (authReady) { await set(ref(db, `products/${id}`), product); await set(ref(db, `purchases/${purchase.id}`), purchase); }
+  if (authReady) {
+    await set(ref(db, `products/${id}`), product);
+    await set(ref(db, `purchases/${purchase.id}`), purchase);
+  }
   await postSheet({ action: "upsertProduct", product });
   await postSheet({ action: "addPurchase", purchase });
+
   $("purClearBtn").click();
-  render(); renderPurchases();
-  notify(`Stock ingresado: ${name} (+${qty})`);
+  render();
+  renderPurchases();
+  notify(`Listo: ${name} · Stock actual: ${finalStock}`);
 });
 
 /* Venta por gramos & Carrito */
