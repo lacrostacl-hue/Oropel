@@ -202,7 +202,7 @@ function renderProducts() {
     const weightItem = isWeightProduct(p);
     const stockNum = Number(p.stock || 0);
     const btn = document.createElement("button");
-    btn.type="button";
+    btn.type = "button";
     btn.className = "product-tile";
     btn.disabled = stockNum <= 0;
     btn.innerHTML = `
@@ -308,7 +308,7 @@ $("copyRestockBtn")?.addEventListener("click", () => {
   navigator.clipboard?.writeText(low.map(p => `• ${getProdName(p)} (${p.stock})`).join("\n")).then(() => notify("Copiado."));
 });
 
-/* Módulo de Compras (búsqueda por código o nombre en ambos campos) */
+/* Módulo de Compras */
 function refreshPurchaseDatalist() {
   const dl = $("purchaseProductList");
   if (!dl) return;
@@ -589,7 +589,7 @@ async function syncPendingSales() {
   } finally { syncing = false; renderHistory(); }
 }
 
-/* Finanzas, Historial & Caja */
+/* Finanzas, Top Productos, Historial & Caja */
 function computeMetrics() {
   const today = isoDateLocal(Date.now());
   const todaySales = salesCache.filter(s => isoDateLocal(s.date || "") === today);
@@ -603,12 +603,72 @@ function computeMetrics() {
   return { todaySales, todayTotal, salesGross, costNet, ivaSale, f29, profit, totalExpenses, dist60: Math.max(0, base * 0.60 - (totalExpenses - expServices - expFuel)), dist20a: Math.max(0, base * 0.20 - expServices), dist20b: Math.max(0, base * 0.20 - expFuel), byCat, byPay, byDay, byHour };
 }
 
+function renderTopProducts() {
+  const tbody = $("topProductsBody");
+  if (!tbody) return;
+
+  const stats = new Map();
+  salesCache.forEach(sale => {
+    (sale.items || []).forEach(it => {
+      const id = String(it.id || it.name || "");
+      const prod = products.find(p => String(p.id) === id);
+      const qty = Number(it.qty || 0);
+      const price = Number(it.price || 0);
+      const costNet = Number(it.costNet ?? (prod ? getProdCost(prod) : 0));
+      const revenue = price * qty;
+      const netRev = revenue - Math.round(revenue * 19 / 119);
+      const profit = netRev - (costNet * qty);
+      const isWeight = Boolean(it.grams) || (prod ? isWeightProduct(prod) : false);
+
+      const prev = stats.get(id) || {
+        id,
+        name: it.name || (prod ? getProdName(prod) : id),
+        qty: 0,
+        revenue: 0,
+        profit: 0,
+        isWeight
+      };
+      prev.qty += qty;
+      prev.revenue += revenue;
+      prev.profit += profit;
+      stats.set(id, prev);
+    });
+  });
+
+  const orderBy = $("topOrderBy")?.value || "profit";
+  const rows = Array.from(stats.values())
+    .sort((a, b) => (b[orderBy] - a[orderBy]) || (b.qty - a.qty))
+    .slice(0, 10);
+
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3">Aún no hay ventas registradas.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rows.map((r, i) => {
+    const prod = products.find(p => String(p.id) === r.id);
+    const stock = Number(prod?.stock ?? 0);
+    const badge = stock <= 0 ? "text-bg-danger" : stock <= 2 ? "text-bg-warning text-dark" : "text-bg-success";
+    return `
+      <tr>
+        <td class="text-muted">${i + 1}</td>
+        <td class="fw-semibold">${escapeHTML(r.name)}</td>
+        <td class="text-end">${r.isWeight ? `${r.qty.toFixed(2)} kg` : r.qty}</td>
+        <td class="text-end">${money(r.revenue)}</td>
+        <td class="text-end fw-bold ${r.profit >= 0 ? "text-accent" : "text-danger"}">${money(r.profit)}</td>
+        <td class="text-end">${prod?.ephemeral ? '<span class="badge text-bg-light border">Rápida</span>' : `<span class="badge ${badge}">${r.isWeight ? `${stock.toFixed(2)} kg` : `${stock} u.`}</span>`}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
 function renderFinance() {
   const m = computeMetrics();
   $("todayTotal").textContent = money(m.todayTotal); $("todayCount").textContent = m.todaySales.length; $("widgetProfit60").textContent = money(m.dist60);
   $("finSalesGross").textContent = money(m.salesGross); $("finIvaSale").textContent = money(m.ivaSale); $("finCostNet").textContent = money(m.costNet);
   $("finExpenses").textContent = money(m.totalExpenses); $("finF29").textContent = money(m.f29); $("finProfit").textContent = money(m.profit);
   $("dist60").textContent = money(m.dist60); $("dist20a").textContent = money(m.dist20a); $("dist20b").textContent = money(m.dist20b);
+  renderTopProducts();
   if (typeof Chart === "undefined") return;
   chartCat?.destroy(); chartPay?.destroy(); chartByDay?.destroy(); chartByHour?.destroy();
   const baseOpts = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } };
@@ -706,6 +766,7 @@ function render() { renderProducts(); renderCart(); renderHistory(); renderPurch
 document.querySelector('[data-bs-target="#tab-finance"]')?.addEventListener("shown.bs.tab", renderFinance);
 document.querySelector('[data-bs-target="#tab-purchases"]')?.addEventListener("shown.bs.tab", renderPurchases);
 document.querySelector('[data-bs-target="#tab-cash"]')?.addEventListener("shown.bs.tab", renderCashBox);
+$("topOrderBy")?.addEventListener("change", renderTopProducts);
 $("payment").addEventListener("change", updatePaymentUI);
 $("cashGiven").addEventListener("input", updateCashChange);
 document.querySelectorAll(".quick-cash").forEach(btn => btn.addEventListener("click", () => { $("cashGiven").value = btn.dataset.cash; updateCashChange(); }));
