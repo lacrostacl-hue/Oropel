@@ -370,6 +370,40 @@
       <div class="tab-pane fade" id="tab-history">
         <div class="card glass-card border-0 mb-3">
           <div class="card-body p-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+              <div class="d-flex align-items-center gap-2">
+                <h6 class="card-title fw-bold mb-0">Resumen diario por producto</h6>
+                <input id="daySummaryDate" type="date" class="form-control form-control-sm bg-white" style="width:165px;">
+              </div>
+              <button id="printDaySummaryBtn" type="button" class="btn btn-xs btn-outline-dark">Imprimir cierre</button>
+            </div>
+
+            <div class="row g-2 mb-2 small" id="daySummaryKpis">
+              <div class="col-6 col-md-3"><div class="border rounded p-2 bg-white"><span class="text-muted d-block">Venta total</span><strong id="daySalesGross" class="fs-6 text-accent">$0</strong></div></div>
+              <div class="col-6 col-md-3"><div class="border rounded p-2 bg-white"><span class="text-muted d-block">Venta neta (s/IVA)</span><strong id="daySalesNet" class="fs-6">$0</strong></div></div>
+              <div class="col-6 col-md-3"><div class="border rounded p-2 bg-white"><span class="text-muted d-block">Costo venta (CMV)</span><strong id="dayCogs" class="fs-6 text-danger">$0</strong></div></div>
+              <div class="col-6 col-md-3"><div class="border rounded p-2 bg-white"><span class="text-muted d-block">Utilidad neta</span><strong id="dayProfit" class="fs-6 text-success">$0</strong></div></div>
+            </div>
+
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0 small">
+                <thead>
+                  <tr>
+                    <th>Producto</th>
+                    <th class="text-end">Cant.</th>
+                    <th class="text-end">Venta</th>
+                    <th class="text-end">Costo</th>
+                    <th class="text-end">Utilidad</th>
+                  </tr>
+                </thead>
+                <tbody id="daySummaryBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card glass-card border-0 mb-3">
+          <div class="card-body p-3">
             <div class="row g-2 mb-2 small">
               <div class="col-6 col-md-2"><input id="histDateFrom" type="date" class="form-control form-control-sm bg-white"></div>
               <div class="col-6 col-md-2"><input id="histDateTo" type="date" class="form-control form-control-sm bg-white"></div>
