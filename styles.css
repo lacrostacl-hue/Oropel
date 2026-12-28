@@ -284,3 +284,13 @@ body {
   font-size: 1rem;
   font-weight: 700;
 }
+.btn-xs { padding: 0.18rem 0.45rem; font-size: 0.75rem; line-height: 1.2; }
+.grid-5x4 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem; }
+@media (max-width: 767.98px) { .grid-5x4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.family-card-btn, .product-tile { position: relative; text-align: left; border: 1px solid rgba(15,23,42,.12); border-radius: .5rem; padding: .45rem .55rem; background: #fff; min-height: 64px; }
+.family-card-btn.active { border-color: #059669; background: #ecfdf5; }
+.kbd-key { position: absolute; top: 4px; right: 6px; font-size: .65rem; font-weight: 700; padding: .05rem .3rem; border-radius: 4px; background: #0f172a; color: #fff; }
+.kpi-widget .kpi-value { font-size: 1rem; font-weight: 700; }
+.mobile-receipt-bar { position: sticky; bottom: 0; background: rgba(255,255,255,.95); border-top: 1px solid rgba(15,23,42,.12); padding: .5rem .75rem; z-index: 1020; }
+.print-only { display: none; }
+@media print { .no-print { display: none !important; } .print-only { display: block !important; } }
