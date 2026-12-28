@@ -73,7 +73,6 @@
       <!-- TAB 1: CAJA POS -->
       <div class="tab-pane fade show active" id="tab-pos">
         <div class="pos-split pos-has-mobile-bar">
-          <!-- CAJÓN IZQUIERDO -->
           <div class="pos-left">
             <div class="row g-2 mb-3">
               <div class="col-6 col-xl-3">
@@ -143,9 +142,7 @@
                     <div class="d-flex gap-1">
                       <button id="prevProdPageBtn" type="button" class="btn btn-xs btn-outline-dark">←</button>
                       <button id="nextProdPageBtn" type="button" class="btn btn-xs btn-outline-dark">→</button>
-                      <button id="closeFamilyBtn" type="button" class="btn btn-xs btn-outline-secondary">
-                        Ocultar (Esc)
-                      </button>
+                      <button id="closeFamilyBtn" type="button" class="btn btn-xs btn-outline-secondary">Ocultar (Esc)</button>
                     </div>
                   </div>
                   <div id="products" class="grid-5x4"></div>
@@ -154,7 +151,6 @@
             </div>
           </div>
 
-          <!-- CAJÓN DERECHO: BOLETA -->
           <div class="pos-right" id="receiptColumn">
             <div class="card glass-card border-0 receipt-panel">
               <div class="card-body p-3">
@@ -255,23 +251,25 @@
                 <div class="d-flex justify-content-between align-items-center mb-2">
                   <div>
                     <h6 class="card-title fw-bold mb-0"><i class="bi bi-bag-plus text-accent me-1"></i> Registrar Compra</h6>
-                    <small class="text-muted">Pistolea o busca para sumar stock o crear</small>
+                    <small class="text-muted">Busca por código o nombre para editar/sumar stock</small>
                   </div>
                   <span id="purchaseModeBadge" class="badge text-bg-secondary">Esperando código</span>
                 </div>
 
-                <label for="purBarcode" class="form-label small fw-semibold mb-1">Código de barras</label>
+                <label for="purBarcode" class="form-label small fw-semibold mb-1">Código de barras o nombre</label>
                 <div class="input-group input-group-sm mb-2">
-                  <input id="purBarcode" class="form-control bg-white" placeholder="Escanea o escribe código...">
+                  <input id="purBarcode" list="purchaseProductList" class="form-control bg-white" placeholder="Escanea código o escribe nombre...">
+                  <datalist id="purchaseProductList"></datalist>
                   <button id="purScanBtn" class="btn btn-accent fw-semibold" type="button">
                     <i class="bi bi-upc-scan me-1"></i> Pistolear
                   </button>
                 </div>
+                <div id="purchaseMatches" class="d-flex flex-wrap gap-1 mb-2"></div>
 
                 <form id="purchaseForm" class="vstack gap-2 small">
                   <div>
                     <label for="purName" class="form-label fw-semibold mb-1">Nombre producto *</label>
-                    <input id="purName" class="form-control form-control-sm bg-white" required placeholder="Ej: Bebida 1.5L">
+                    <input id="purName" class="form-control form-control-sm bg-white" required placeholder="Ej: PALO CHOCOLITO">
                   </div>
                   <div class="row g-2">
                     <div class="col-6">
@@ -286,18 +284,21 @@
                       </select>
                     </div>
                     <div class="col-6">
-                      <label for="purCurrentStock" class="form-label fw-semibold mb-1">Stock actual</label>
-                      <input id="purCurrentStock" class="form-control form-control-sm bg-light" value="0" readonly>
+                      <label for="purCurrentStock" class="form-label fw-semibold mb-1">Stock actual (editable)</label>
+                      <input id="purCurrentStock" type="number" min="0" step="0.01" class="form-control form-control-sm bg-white" value="0">
                     </div>
                   </div>
                   <div class="row g-2">
                     <div class="col-4">
-                      <label for="purQty" class="form-label fw-semibold mb-1">Cantidad +</label>
-                      <input id="purQty" type="number" min="0.01" step="0.01" class="form-control form-control-sm bg-white fw-bold" required value="1">
+                      <label for="purStockMode" class="form-label fw-semibold mb-1">Modo</label>
+                      <select id="purStockMode" class="form-select form-select-sm bg-white">
+                        <option value="add">Sumar (+)</option>
+                        <option value="set">Dejar en (=)</option>
+                      </select>
                     </div>
                     <div class="col-4">
-                      <label for="purCostNet" class="form-label fw-semibold mb-1">Costo Neto</label>
-                      <input id="purCostNet" type="number" min="0" step="1" class="form-control form-control-sm bg-white" value="0">
+                      <label for="purQty" class="form-label fw-semibold mb-1">Cantidad</label>
+                      <input id="purQty" type="number" min="0" step="0.01" class="form-control form-control-sm bg-white fw-bold" required value="1">
                     </div>
                     <div class="col-4">
                       <label for="purPrice" class="form-label fw-semibold mb-1">Precio Venta *</label>
@@ -305,11 +306,15 @@
                     </div>
                   </div>
                   <div class="row g-2">
-                    <div class="col-7">
-                      <label for="purSupplier" class="form-label fw-semibold mb-1">Proveedor</label>
-                      <input id="purSupplier" class="form-control form-control-sm bg-white" placeholder="Ej: Distribuidora">
+                    <div class="col-4">
+                      <label for="purCostNet" class="form-label fw-semibold mb-1">Costo Neto</label>
+                      <input id="purCostNet" type="number" min="0" step="1" class="form-control form-control-sm bg-white" value="0">
                     </div>
-                    <div class="col-5">
+                    <div class="col-4">
+                      <label for="purSupplier" class="form-label fw-semibold mb-1">Proveedor</label>
+                      <input id="purSupplier" class="form-control form-control-sm bg-white" placeholder="Opcional">
+                    </div>
+                    <div class="col-4">
                       <label for="purPayment" class="form-label fw-semibold mb-1">Pago</label>
                       <select id="purPayment" class="form-select form-select-sm bg-white">
                         <option value="Efectivo">Efectivo</option>
@@ -327,7 +332,7 @@
 
                   <div class="d-flex gap-1">
                     <button type="submit" class="btn btn-sm btn-accent fw-bold flex-grow-1">
-                      <i class="bi bi-plus-circle me-1"></i> Ingresar Stock
+                      <i class="bi bi-check2-circle me-1"></i> Guardar Stock
                     </button>
                     <button id="purClearBtn" type="button" class="btn btn-sm btn-outline-secondary">Limpiar</button>
                   </div>
