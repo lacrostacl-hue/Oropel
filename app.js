@@ -67,6 +67,7 @@ function setHistoryRange(range) {
   }
   if ($("histDateFrom")) $("histDateFrom").value = from;
   if ($("histDateTo")) $("histDateTo").value = to;
+  if (from && $("daySummaryDate")) $("daySummaryDate").value = from;
   renderHistory();
 }
 
@@ -384,6 +385,84 @@ function renderFinance() {
   chartByHour = new Chart($("chartByHour"), { type: "bar", data: { labels: m.byHour.map((_, h) => `${h}h`), datasets: [{ data: m.byHour, backgroundColor: "#f59e0b" }] }, options: opts });
 }
 
+function computeDailySummary(dateKey) {
+  const key = dateKey || toLocalDateKey(new Date());
+  const daySales = state.salesCache.filter(s => toLocalDateKey(s.date) === key);
+
+  let salesGross = 0;
+  let cogs = 0;
+  const byProd = new Map();
+
+  for (const sale of daySales) {
+    salesGross += Number(sale.total || 0);
+    for (const it of sale.items || []) {
+      const id = String(it.id || it.name || "");
+      const prod = state.products.find(p => String(p.id) === id);
+      const qty = Number(it.qty || 0);
+      const lineSales = Number(it.price || 0) * qty;
+      const costUnit = Number(it.costNet ?? (prod ? getProdCost(prod) : 0));
+      const lineCost = costUnit * qty;
+      const isWeight = Boolean(it.grams) || isWeightProduct(prod);
+
+      cogs += lineCost;
+
+      const cur = byProd.get(id) || {
+        id,
+        name: it.name || (prod ? getProdName(prod) : id),
+        qty: 0,
+        sales: 0,
+        cost: 0,
+        isWeight
+      };
+      cur.qty += qty;
+      cur.sales += lineSales;
+      cur.cost += lineCost;
+      byProd.set(id, cur);
+    }
+  }
+
+  const iva = Math.round(salesGross * 19 / 119);
+  const salesNet = salesGross - iva;
+  const profit = salesNet - cogs;
+
+  const products = [...byProd.values()]
+    .map(p => ({ ...p, profit: (p.sales - Math.round(p.sales * 19 / 119)) - p.cost }))
+    .sort((a, b) => b.sales - a.sales);
+
+  return { key, salesCount: daySales.length, salesGross, salesNet, cogs, profit, products };
+}
+
+function renderDaySummary() {
+  const input = $("daySummaryDate");
+  const tbody = $("daySummaryBody");
+  if (!input || !tbody) return;
+
+  if (!input.value) {
+    input.value = $("histDateFrom")?.value || toLocalDateKey(new Date());
+  }
+
+  const sum = computeDailySummary(input.value);
+  $("daySalesGross").textContent = money(sum.salesGross);
+  $("daySalesNet").textContent = money(sum.salesNet);
+  $("dayCogs").textContent = money(sum.cogs);
+  $("dayProfit").textContent = money(sum.profit);
+
+  if (!sum.products.length) {
+    tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-3">Sin ventas en ${escapeHTML(sum.key)}.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = sum.products.map(p => `
+    <tr>
+      <td class="fw-semibold">${escapeHTML(p.name)}</td>
+      <td class="text-end">${p.isWeight ? `${p.qty.toFixed(2)} kg` : p.qty}</td>
+      <td class="text-end">${money(p.sales)}</td>
+      <td class="text-end text-danger">${money(p.cost)}</td>
+      <td class="text-end fw-bold ${p.profit < 0 ? "text-danger" : "text-success"}">${money(p.profit)}</td>
+    </tr>
+  `).join("");
+}
+
 function renderHistory() {
   const from = $("histDateFrom")?.value || "", to = $("histDateTo")?.value || "", pay = $("histPaymentFilter")?.value || "", sync = $("histSyncFilter")?.value || "";
   const list = [...state.salesCache].filter(s => {
@@ -518,7 +597,7 @@ $("importJsonInput")?.addEventListener("change", async e => {
 });
 
 /* Eventos generales */
-function render() { refreshPurchaseDatalist(); renderProducts(); renderCatalog(); renderCart(); renderCredits(); renderHistory(); renderAudit(); renderCash(); renderFinance(); }
+function render() { refreshPurchaseDatalist(); renderProducts(); renderCatalog(); renderCart(); renderCredits(); renderHistory(); renderDaySummary(); renderAudit(); renderCash(); renderFinance(); }
 $("payment").addEventListener("change", () => { $("cashChangeBox").style.display = $("payment").value === "Efectivo" ? "block" : "none"; $("saleCustomerBox").style.display = $("payment").value === "Por cobrar" ? "block" : "none"; });
 $("cashGiven").addEventListener("input", updateCashChange);
 document.querySelectorAll(".quick-cash").forEach(b => b.addEventListener("click", () => { $("cashGiven").value = b.dataset.cash; updateCashChange(); }));
@@ -541,6 +620,17 @@ document.querySelectorAll("#tab-history [data-range]").forEach(btn => {
   btn.addEventListener("click", () => setHistoryRange(btn.dataset.range));
 });
 $("clearHistoryFilterBtn")?.addEventListener("click", () => { $("histDateFrom").value = ""; $("histDateTo").value = ""; $("histPaymentFilter").value = ""; $("histSyncFilter").value = ""; renderHistory(); });
+$("daySummaryDate")?.addEventListener("change", renderDaySummary);
+$("printDaySummaryBtn")?.addEventListener("click", () => {
+  const sum = computeDailySummary($("daySummaryDate")?.value);
+  $("printTicket").innerHTML = `
+    <strong>Cierre ${escapeHTML(sum.key)}</strong><br>
+    Ventas: ${sum.salesCount} · Total: ${money(sum.salesGross)}<br>
+    Neto: ${money(sum.salesNet)} · CMV: ${money(sum.cogs)} · Utilidad: ${money(sum.profit)}<hr>
+    ${sum.products.map(p => `${escapeHTML(p.name)} (${p.isWeight ? p.qty.toFixed(2) + "kg" : p.qty}): ${money(p.sales)}`).join("<br>")}
+  `;
+  window.print();
+});
 $("retrySyncBtn")?.addEventListener("click", () => flushPendingSalesQueue(db, SHEETS_API_URL, state, authReady, render));
 $("syncFromSheetBtn")?.addEventListener("click", () => syncProductsFromSheetUpsert(SHEETS_API_URL, state, db, authReady, render, notify));
 $("quickPriceBtn")?.addEventListener("click", () => quickSaleModal.show());
@@ -559,7 +649,7 @@ try {
   authReady = true;
   attachFirebaseListeners(db, state, {
     onRender: () => { render(); flushPendingSalesQueue(db, SHEETS_API_URL, state, authReady, render); },
-    onSales: () => { renderHistory(); renderCredits(); renderFinance(); renderCash(); },
+    onSales: () => { renderHistory(); renderDaySummary(); renderCredits(); renderFinance(); renderCash(); },
     onPurchases: () => { renderAudit(); renderFinance(); },
     onCash: () => { renderCash(); renderFinance(); },
     onCredits: renderCredits,
