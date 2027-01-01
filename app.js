@@ -30,7 +30,8 @@ const state = {
   products: [], salesCache: [], cashSessions: [], purchases: [],
   creditPayments: [], auditLogs: [], stockMovements: [],
   cart: [], selectedFamily: null, prodPage: 0, pendingWeightProduct: null,
-  purchaseTargetId: null, cloudReady: false, syncing: false, scanMode: "cart", scanLocked: false
+  purchaseTargetId: null, cloudReady: false, syncing: false, scanMode: "cart", scanLocked: false,
+  dateFilter: { from: "", to: "", month: "", autoMonth: true }
 };
 
 let authReady = false, confirmingSale = false, html5Qr = null;
@@ -46,6 +47,87 @@ function toLocalDateKey(v) {
   const dt = new Date(v || "");
   if (Number.isNaN(dt.getTime())) return "";
   return dt.toLocaleDateString("sv-SE");
+}
+
+function getMonthBounds(monthKey) {
+  const [yStr, mStr] = String(monthKey || "").split("-");
+  const y = Number(yStr), m = Number(mStr);
+  if (!y || !m || m < 1 || m > 12) return { from: "", to: "" };
+  const from = `${yStr}-${String(m).padStart(2, "0")}-01`;
+  const lastDay = new Date(y, m, 0).getDate();
+  const to = `${yStr}-${String(m).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+  return { from, to };
+}
+
+function syncAutoMonthBadge() {
+  const badge = $("autoMonthBadge");
+  if (!badge) return;
+  badge.textContent = state.dateFilter.autoMonth ? "Auto-mes ON" : "Manual";
+  badge.className = `badge rounded-pill ${state.dateFilter.autoMonth ? "badge-soft-emerald" : "badge-soft-indigo"}`;
+}
+
+function applyMonthFilter(monthKey, autoMonth = true) {
+  const { from, to } = getMonthBounds(monthKey);
+  state.dateFilter = { from, to, month: monthKey, autoMonth };
+  if ($("globalMonth")) $("globalMonth").value = monthKey;
+  if ($("globalDateFrom")) $("globalDateFrom").value = from;
+  if ($("globalDateTo")) $("globalDateTo").value = to;
+  syncAutoMonthBadge();
+  render();
+}
+
+function setGlobalRange(preset) {
+  const now = new Date();
+  const today = toLocalDateKey(now);
+  if (preset === "month") {
+    const mk = today.slice(0, 7);
+    applyMonthFilter(mk, true);
+    return;
+  }
+  state.dateFilter.autoMonth = false;
+  if (preset === "today") {
+    state.dateFilter.from = today;
+    state.dateFilter.to = today;
+    state.dateFilter.month = "";
+  } else if (preset === "7d") {
+    const d7 = new Date(now);
+    d7.setDate(now.getDate() - 6);
+    state.dateFilter.from = toLocalDateKey(d7);
+    state.dateFilter.to = today;
+    state.dateFilter.month = "";
+  } else {
+    state.dateFilter.from = "";
+    state.dateFilter.to = "";
+    state.dateFilter.month = "";
+  }
+  if ($("globalMonth")) $("globalMonth").value = state.dateFilter.month;
+  if ($("globalDateFrom")) $("globalDateFrom").value = state.dateFilter.from;
+  if ($("globalDateTo")) $("globalDateTo").value = state.dateFilter.to;
+  syncAutoMonthBadge();
+  render();
+}
+
+function inGlobalRange(dateVal) {
+  const key = toLocalDateKey(dateVal);
+  const { from, to } = state.dateFilter;
+  if (!from && !to) return true;
+  if (!key) return false;
+  if (from && key < from) return false;
+  if (to && key > to) return false;
+  return true;
+}
+
+function watchMonthRollover() {
+  const check = () => {
+    const currentMonth = toLocalDateKey(new Date()).slice(0, 7);
+    if (state.dateFilter.autoMonth && state.dateFilter.month !== currentMonth) {
+      applyMonthFilter(currentMonth, true);
+      notify(`Cambio de mes detectado: período actualizado a ${currentMonth}.`);
+    }
+  };
+  setInterval(check, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+  window.addEventListener("focus", check);
 }
 
 function setHistoryRange(range) {
@@ -330,20 +412,24 @@ $("productForm")?.addEventListener("submit", async e => {
 
 function renderCredits() {
   const map = new Map();
-  for (const s of state.salesCache.filter(x => x.payment === "Por cobrar" && x.customer)) {
+  const sales = state.salesCache.filter(x => x.payment === "Por cobrar" && x.customer && inGlobalRange(x.date));
+  const payments = state.creditPayments.filter(p => inGlobalRange(p.date));
+  for (const s of sales) {
     const cur = map.get(s.customer) || { customer: s.customer, sales: 0, paid: 0 };
     cur.sales += Number(s.total || 0); map.set(s.customer, cur);
   }
-  for (const p of state.creditPayments) {
+  for (const p of payments) {
     const cur = map.get(p.customer) || { customer: p.customer, sales: 0, paid: 0 };
     cur.paid += Number(p.amount || 0); map.set(s.customer, cur);
   }
   const rows = [...map.values()].map(r => ({ ...r, balance: Math.max(0, r.sales - r.paid) }));
-  $("creditsSummaryBody").innerHTML = rows.map(r => `<tr><td class="fw-semibold">${escapeHTML(r.customer)}</td><td class="text-end fw-bold text-danger">${money(r.balance)}</td><td class="text-end">${money(r.sales)}</td><td class="text-end text-success">${money(r.paid)}</td></tr>`).join("");
+  $("creditsSummaryBody").innerHTML = rows.length
+    ? rows.map(r => `<tr><td class="fw-semibold">${escapeHTML(r.customer)}</td><td class="text-end fw-bold text-danger">${money(r.balance)}</td><td class="text-end">${money(r.sales)}</td><td class="text-end text-success">${money(r.paid)}</td></tr>`).join("")
+    : `<tr><td colspan="4" class="text-center text-muted py-3">Sin fiados en el período.</td></tr>`;
   const opts = rows.filter(r => r.balance > 0).map(r => `<option value="${escapeHTML(r.customer)}">${escapeHTML(r.customer)} (${money(r.balance)})</option>`).join("");
   $("creditCustomerSelect").innerHTML = opts || `<option value="">Sin deudas</option>`;
   $("creditCustomersList").innerHTML = rows.map(r => `<option value="${escapeHTML(r.customer)}"></option>`).join("");
-  $("creditPaymentsBody").innerHTML = [...state.creditPayments].reverse().map(p => `<tr><td>${new Date(p.date).toLocaleString("es-CL")}</td><td>${escapeHTML(p.customer)}</td><td>${escapeHTML(p.method)}</td><td class="text-end text-success">${money(p.amount)}</td><td>${escapeHTML(p.operator || "-")}</td></tr>`).join("");
+  $("creditPaymentsBody").innerHTML = [...payments].reverse().map(p => `<tr><td>${new Date(p.date).toLocaleString("es-CL")}</td><td>${escapeHTML(p.customer)}</td><td>${escapeHTML(p.method)}</td><td class="text-end text-success">${money(p.amount)}</td><td>${escapeHTML(p.operator || "-")}</td></tr>`).join("");
 }
 
 async function registerCreditPayment(customer, amount, method) {
@@ -366,7 +452,7 @@ $("settleCreditBtn")?.addEventListener("click", async () => {
 });
 
 function renderFinance() {
-  const m = computeFinanceMetrics(state);
+  const m = computeFinanceMetrics(state, state.dateFilter);
   $("todayTotal").textContent = money(m.todayTotal); $("todayCount").textContent = m.todaySales.length;
   $("posPendingCount").textContent = state.salesCache.filter(s => s.syncStatus !== "synced").length;
   $("finSalesGross").textContent = money(m.salesGross); $("finSalesNet").textContent = money(m.salesNet);
@@ -374,7 +460,7 @@ function renderFinance() {
   $("finPurchasesNet").textContent = money(m.purchasesNet); $("finExpenses").textContent = money(m.expenses);
   $("finF29").textContent = money(m.f29Estimate);
   $("dist60").textContent = money(m.dist60); $("dist20a").textContent = money(m.dist20a); $("dist20b").textContent = money(m.dist20b);
-  renderTopProductsTable($("topProductsBody"), $("topOrderBy")?.value || "profit", state, money, escapeHTML);
+  renderTopProductsTable($("topProductsBody"), $("topOrderBy")?.value || "profit", state, money, escapeHTML, state.dateFilter);
   if (typeof Chart === "undefined") return;
   chartCat?.destroy(); chartPay?.destroy(); chartByDay?.destroy(); chartByHour?.destroy();
   const opts = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } };
@@ -406,14 +492,7 @@ function computeDailySummary(dateKey) {
 
       cogs += lineCost;
 
-      const cur = byProd.get(id) || {
-        id,
-        name: it.name || (prod ? getProdName(prod) : id),
-        qty: 0,
-        sales: 0,
-        cost: 0,
-        isWeight
-      };
+      const cur = byProd.get(id) || { id, name: it.name || (prod ? getProdName(prod) : id), qty: 0, sales: 0, cost: 0, isWeight };
       cur.qty += qty;
       cur.sales += lineSales;
       cur.cost += lineCost;
@@ -438,7 +517,7 @@ function renderDaySummary() {
   if (!input || !tbody) return;
 
   if (!input.value) {
-    input.value = $("histDateFrom")?.value || toLocalDateKey(new Date());
+    input.value = $("histDateFrom")?.value || state.dateFilter.from || toLocalDateKey(new Date());
   }
 
   const sum = computeDailySummary(input.value);
@@ -464,7 +543,11 @@ function renderDaySummary() {
 }
 
 function renderHistory() {
-  const from = $("histDateFrom")?.value || "", to = $("histDateTo")?.value || "", pay = $("histPaymentFilter")?.value || "", sync = $("histSyncFilter")?.value || "";
+  const from = $("histDateFrom")?.value || state.dateFilter.from || "";
+  const to = $("histDateTo")?.value || state.dateFilter.to || "";
+  const pay = $("histPaymentFilter")?.value || "";
+  const sync = $("histSyncFilter")?.value || "";
+
   const list = [...state.salesCache].filter(s => {
     const d = toLocalDateKey(s.date);
     if (from && (!d || d < from)) return false;
@@ -496,10 +579,14 @@ function renderHistory() {
 }
 
 function renderAudit() {
-  $("auditLogBody").innerHTML = [...state.auditLogs].reverse().slice(0, 100).map(a => `<tr><td>${new Date(a.date).toLocaleString("es-CL")}</td><td><code>${escapeHTML(a.action)}</code></td><td>${escapeHTML(a.refId)}</td><td>${escapeHTML(a.detail)}</td><td>${escapeHTML(a.operator)}</td></tr>`).join("");
-  $("stockMovementsBody").innerHTML = [...state.stockMovements].reverse().slice(0, 100).map(m => `<tr><td>${new Date(m.date).toLocaleString("es-CL")}</td><td>${escapeHTML(m.productName)}</td><td>${escapeHTML(m.type)}</td><td class="text-end ${m.delta >= 0 ? "text-success" : "text-danger"}">${m.delta > 0 ? `+${m.delta}` : m.delta}</td><td class="text-end">${m.balanceAfter}</td><td>${escapeHTML(m.reason)}</td><td>${escapeHTML(m.operator)}</td></tr>`).join("");
-  $("purchasesHistoryBody").innerHTML = [...state.purchases].reverse().map(p => `<tr><td>${new Date(p.date).toLocaleString("es-CL")}</td><td>${escapeHTML(p.name)}</td><td>${p.mode === "set" ? "=" : "+"}</td><td class="text-end">${p.qtyBought ?? p.qty}</td><td class="text-end">${p.stockAfter ?? "-"}</td><td class="text-end">${money(p.totalCostNet)}</td><td>${escapeHTML(p.supplier || "-")}</td></tr>`).join("");
-  $("purchasesCountBadge").textContent = state.purchases.length;
+  const audits = state.auditLogs.filter(a => inGlobalRange(a.date));
+  const movs = state.stockMovements.filter(m => inGlobalRange(m.date));
+  const purchases = state.purchases.filter(p => inGlobalRange(p.date));
+
+  $("auditLogBody").innerHTML = [...audits].reverse().slice(0, 100).map(a => `<tr><td>${new Date(a.date).toLocaleString("es-CL")}</td><td><code>${escapeHTML(a.action)}</code></td><td>${escapeHTML(a.refId)}</td><td>${escapeHTML(a.detail)}</td><td>${escapeHTML(a.operator)}</td></tr>`).join("");
+  $("stockMovementsBody").innerHTML = [...movs].reverse().slice(0, 100).map(m => `<tr><td>${new Date(m.date).toLocaleString("es-CL")}</td><td>${escapeHTML(m.productName)}</td><td>${escapeHTML(m.type)}</td><td class="text-end ${m.delta >= 0 ? "text-success" : "text-danger"}">${m.delta > 0 ? `+${m.delta}` : m.delta}</td><td class="text-end">${m.balanceAfter}</td><td>${escapeHTML(m.reason)}</td><td>${escapeHTML(m.operator)}</td></tr>`).join("");
+  $("purchasesHistoryBody").innerHTML = [...purchases].reverse().map(p => `<tr><td>${new Date(p.date).toLocaleString("es-CL")}</td><td>${escapeHTML(p.name)}</td><td>${p.mode === "set" ? "=" : "+"}</td><td class="text-end">${p.qtyBought ?? p.qty}</td><td class="text-end">${p.stockAfter ?? "-"}</td><td class="text-end">${money(p.totalCostNet)}</td><td>${escapeHTML(p.supplier || "-")}</td></tr>`).join("");
+  $("purchasesCountBadge").textContent = purchases.length;
 }
 
 function renderCash() {
@@ -515,7 +602,8 @@ function renderCash() {
     const counted = Number($("closeCounted").value) || 0;
     $("cashDiff").textContent = money(counted - c.expected);
   }
-  $("cashHistoryBody").innerHTML = [...state.cashSessions].filter(s => s.status === "closed").reverse().map(s => `<tr><td>${new Date(s.openedAt).toLocaleString("es-CL")}</td><td>${new Date(s.closedAt).toLocaleString("es-CL")}</td><td>${money(s.openingAmount)}</td><td>${money(s.expectedCash)}</td><td>${money(s.countedCash)}</td><td class="${(s.difference || 0) < 0 ? "text-danger" : "text-success"}">${money(s.difference)}</td></tr>`).join("");
+  const closed = state.cashSessions.filter(s => s.status === "closed" && inGlobalRange(s.closedAt || s.openedAt));
+  $("cashHistoryBody").innerHTML = [...closed].reverse().map(s => `<tr><td>${new Date(s.openedAt).toLocaleString("es-CL")}</td><td>${new Date(s.closedAt).toLocaleString("es-CL")}</td><td>${money(s.openingAmount)}</td><td>${money(s.expectedCash)}</td><td>${money(s.countedCash)}</td><td class="${(s.difference || 0) < 0 ? "text-danger" : "text-success"}">${money(s.difference)}</td></tr>`).join("");
 }
 
 $("openCashBtn")?.addEventListener("click", async () => {
@@ -582,7 +670,7 @@ $("purScanBtn")?.addEventListener("click", () => startScanner("purchase"));
 $("pScanCodeBtn")?.addEventListener("click", () => startScanner("product"));
 
 /* Respaldo JSON & CSV */
-$("exportCsvBtn")?.addEventListener("click", () => exportSalesCsvExcel(state.salesCache));
+$("exportCsvBtn")?.addEventListener("click", () => exportSalesCsvExcel(state.salesCache.filter(s => inGlobalRange(s.date))));
 $("exportJsonBtn")?.addEventListener("click", () => {
   const dump = { products: state.products.filter(p => !p.ephemeral), salesCache: state.salesCache, purchases: state.purchases, cashSessions: state.cashSessions, creditPayments: state.creditPayments, auditLogs: state.auditLogs, stockMovements: state.stockMovements };
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(dump, null, 2)], { type: "application/json" })); a.download = `backup-pos-${new Date().toISOString().slice(0, 10)}.json`; a.click();
@@ -598,6 +686,30 @@ $("importJsonInput")?.addEventListener("change", async e => {
 
 /* Eventos generales */
 function render() { refreshPurchaseDatalist(); renderProducts(); renderCatalog(); renderCart(); renderCredits(); renderHistory(); renderDaySummary(); renderAudit(); renderCash(); renderFinance(); }
+
+$("globalMonth")?.addEventListener("change", () => {
+  const mk = $("globalMonth").value;
+  if (mk) applyMonthFilter(mk, mk === toLocalDateKey(new Date()).slice(0, 7));
+});
+$("globalDateFrom")?.addEventListener("change", () => {
+  state.dateFilter.from = $("globalDateFrom").value || "";
+  state.dateFilter.month = "";
+  state.dateFilter.autoMonth = false;
+  syncAutoMonthBadge();
+  render();
+});
+$("globalDateTo")?.addEventListener("change", () => {
+  state.dateFilter.to = $("globalDateTo").value || "";
+  state.dateFilter.month = "";
+  state.dateFilter.autoMonth = false;
+  syncAutoMonthBadge();
+  render();
+});
+$("globalMonthBtn")?.addEventListener("click", () => setGlobalRange("month"));
+$("globalTodayBtn")?.addEventListener("click", () => setGlobalRange("today"));
+$("global7dBtn")?.addEventListener("click", () => setGlobalRange("7d"));
+$("globalAllBtn")?.addEventListener("click", () => setGlobalRange("all"));
+
 $("payment").addEventListener("change", () => { $("cashChangeBox").style.display = $("payment").value === "Efectivo" ? "block" : "none"; $("saleCustomerBox").style.display = $("payment").value === "Por cobrar" ? "block" : "none"; });
 $("cashGiven").addEventListener("input", updateCashChange);
 document.querySelectorAll(".quick-cash").forEach(b => b.addEventListener("click", () => { $("cashGiven").value = b.dataset.cash; updateCashChange(); }));
@@ -642,7 +754,11 @@ for (const key of ["products", "sales", "purchases", "cashSessions", "creditPaym
   const val = await localGet(key);
   if (Array.isArray(val)) state[key === "sales" ? "salesCache" : key] = val;
 }
-render();
+
+// Inicia en el mes calendario actual y activa el cambio automático de mes
+const initialMonth = toLocalDateKey(new Date()).slice(0, 7);
+applyMonthFilter(initialMonth, true);
+watchMonthRollover();
 
 try {
   await signInAnonymously(auth);
