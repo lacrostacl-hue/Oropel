@@ -1,18 +1,35 @@
 import { getProdCost, getProdName } from "./store.js";
 import { isWeightProduct } from "./inventory.js";
 
-const isoDateLocal = d => new Date(d).toLocaleDateString("sv-SE");
+const isoDateLocal = d => {
+  const dt = new Date(d || "");
+  if (Number.isNaN(dt.getTime())) return "";
+  return dt.toLocaleDateString("sv-SE");
+};
 
-export function computeFinanceMetrics(state) {
+const inRange = (dateVal, dateFilter) => {
+  const key = isoDateLocal(dateVal);
+  if (!dateFilter || (!dateFilter.from && !dateFilter.to)) return true;
+  if (!key) return false;
+  if (dateFilter.from && key < dateFilter.from) return false;
+  if (dateFilter.to && key > dateFilter.to) return false;
+  return true;
+};
+
+export function computeFinanceMetrics(state, dateFilter = null) {
   const today = isoDateLocal(Date.now());
   const todaySales = state.salesCache.filter(s => isoDateLocal(s.date || "") === today);
   const todayTotal = todaySales.reduce((a, s) => a + Number(s.total || 0), 0);
+
+  const filteredSales = state.salesCache.filter(s => inRange(s.date, dateFilter));
+  const filteredPurchases = state.purchases.filter(p => inRange(p.date, dateFilter));
+  const filteredSessions = state.cashSessions.filter(sess => inRange(sess.closedAt || sess.openedAt, dateFilter));
 
   let salesGross = 0, cogs = 0;
   const byCat = {}, byPay = {}, byDay = {};
   const byHour = Array.from({ length: 24 }, () => 0);
 
-  for (const s of state.salesCache) {
+  for (const s of filteredSales) {
     const t = Number(s.total || 0);
     salesGross += t;
     byPay[s.payment || "Otro"] = (byPay[s.payment || "Otro"] || 0) + t;
@@ -30,11 +47,11 @@ export function computeFinanceMetrics(state) {
     }
   }
 
-  const purchasesNet = state.purchases.reduce((a, p) => a + Number(p.totalCostNet || 0), 0);
+  const purchasesNet = filteredPurchases.reduce((a, p) => a + Number(p.totalCostNet || 0), 0);
   let expenses = 0, expServices = 0, expFuel = 0;
-  for (const sess of state.cashSessions) {
+  for (const sess of filteredSessions) {
     for (const m of sess.movements || []) {
-      if (m.type === "out") {
+      if (m.type === "out" && inRange(m.date, dateFilter)) {
         const amt = Number(m.amount || 0);
         expenses += amt;
         if (m.category === "Servicios") expServices += amt;
@@ -54,14 +71,15 @@ export function computeFinanceMetrics(state) {
     dist60: Math.max(0, base * 0.60 - (expenses - expServices - expFuel)),
     dist20a: Math.max(0, base * 0.20 - expServices),
     dist20b: Math.max(0, base * 0.20 - expFuel),
-    byCat, byPay, byDay, byHour
+    byCat, byPay, byDay, byHour, filteredSales
   };
 }
 
-export function renderTopProductsTable(tbody, orderBy, state, money, escapeHTML) {
+export function renderTopProductsTable(tbody, orderBy, state, money, escapeHTML, dateFilter = null) {
   if (!tbody) return;
   const stats = new Map();
-  for (const sale of state.salesCache) {
+  const salesList = state.salesCache.filter(s => inRange(s.date, dateFilter));
+  for (const sale of salesList) {
     for (const it of sale.items || []) {
       const id = String(it.id || it.name || "");
       const prod = state.products.find(p => String(p.id) === id);
@@ -76,7 +94,7 @@ export function renderTopProductsTable(tbody, orderBy, state, money, escapeHTML)
     }
   }
   const rows = [...stats.values()].sort((a, b) => (b[orderBy] - a[orderBy]) || (b.qty - a.qty)).slice(0, 10);
-  if (!rows.length) { tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3">Sin ventas.</td></tr>`; return; }
+  if (!rows.length) { tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3">Sin ventas en el período.</td></tr>`; return; }
   tbody.innerHTML = rows.map((r, i) => {
     const prod = state.products.find(p => String(p.id) === r.id);
     const stock = Number(prod?.stock ?? 0);
